@@ -51,6 +51,15 @@ export function processBamFrame(state: BamState, pgn: number, data: number[]): B
     next.totalBytes = data[1] | (data[2] << 8);
     next.packetCount = data[3];
     next.transportedPgn = data[5] | (data[6] << 8) | ((data[7] & 0xff) << 16);
+    if (
+      data.length !== 8 ||
+      next.totalBytes < 9 ||
+      next.totalBytes > 1785 ||
+      next.packetCount !== Math.ceil(next.totalBytes / 7) ||
+      next.transportedPgn > 0x3ffff
+    ) {
+      return { ...createBamState(), status: 'error', errors: ['Invalid BAM announcement'] };
+    }
     next.receivedPackets.clear();
     next.assembledPayload = [];
     next.errors = [];
@@ -58,11 +67,13 @@ export function processBamFrame(state: BamState, pgn: number, data: number[]): B
     return next;
   }
 
-  if (next.status === 'idle' || !isTpDt(pgn)) {
+  if (next.status !== 'announced' || !isTpDt(pgn)) {
     return next;
   }
 
   const seq = data[0];
+  if (data.length !== 8 || seq !== next.receivedPackets.size + 1)
+    return { ...next, status: 'error', errors: ['Unexpected TP.DT sequence or length'] };
   const payload = data.slice(1);
 
   if (next.receivedPackets.has(seq)) {

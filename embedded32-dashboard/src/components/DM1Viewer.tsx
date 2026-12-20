@@ -5,30 +5,6 @@ const DM1Viewer: React.FC = () => {
   const { state } = useDashboard();
   const faults = state.dm1Faults || [];
 
-  const getSeverityColor = (fmi: number) => {
-    if (fmi === 0) return '#ef4444';
-    if (fmi === 1) return '#f97316';
-    if (fmi === 2) return '#eab308';
-    if (fmi === 3) return '#0ea5e9';
-    return '#9ca3af';
-  };
-
-  const getSeverityLabel = (fmi: number) => {
-    if (fmi === 0) return 'Critical';
-    if (fmi === 1) return 'High';
-    if (fmi === 2) return 'Medium';
-    if (fmi === 3) return 'Low';
-    return 'Unknown';
-  };
-
-  const getSeverityTagClass = (fmi: number) => {
-    if (fmi === 0) return 'tag tag-critical';
-    if (fmi === 1) return 'tag tag-high';
-    if (fmi === 2) return 'tag tag-medium';
-    if (fmi === 3) return 'tag tag-low';
-    return 'tag';
-  };
-
   return (
     <div className="card">
       <div className="card-header">
@@ -45,8 +21,8 @@ const DM1Viewer: React.FC = () => {
                 <tr>
                   <th>SPN</th>
                   <th>FMI</th>
-                  <th>Severity</th>
-                  <th>Description</th>
+                  <th>Occurrences</th>
+                  <th>Fault description</th>
                 </tr>
               </thead>
               <tbody>
@@ -56,11 +32,7 @@ const DM1Viewer: React.FC = () => {
                       <strong>{fault.spn}</strong>
                     </td>
                     <td>{fault.fmi}</td>
-                    <td>
-                      <span className={getSeverityTagClass(fault.fmi)}>
-                        {getSeverityLabel(fault.fmi)}
-                      </span>
-                    </td>
+                    <td>{fault.occurrence ?? fault.count}</td>
                     <td style={{ fontSize: 12 }}>{fault.description || '-'}</td>
                   </tr>
                 ))}

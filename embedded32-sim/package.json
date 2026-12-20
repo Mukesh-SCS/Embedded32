@@ -1,7 +1,7 @@
 {
   "name": "@embedded32/sim",
-  "version": "1.0.1",
-  "description": "Vehicle and multi-ECU simulation for Embedded32 learning labs",
+  "version": "2.0.0",
+  "description": "Vehicle ECU simulation and deterministic J1939, OBD-II, LIN and UDS learning examples",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "type": "module",
@@ -23,13 +23,13 @@
     "clean": "node ../scripts/clean-dist.mjs",
     "prepack": "node ../scripts/copy-license.mjs && npm run build",
     "dev": "tsc -w -p tsconfig.json",
-    "test": "npx jest --passWithNoTests",
-    "test:acceptance": "npx jest tests/phase2-acceptance.test.ts"
+    "test": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js",
+    "test:acceptance": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js tests/phase2-acceptance.test.ts"
   },
   "dependencies": {
-    "@embedded32/can": "^1.0.1",
-    "@embedded32/core": "^1.0.1",
-    "@embedded32/j1939": "^1.0.1"
+    "@embedded32/can": "^2.0.0",
+    "@embedded32/core": "^2.0.0",
+    "@embedded32/j1939": "^2.0.0"
   },
   "devDependencies": {
     "@types/jest": "^29.0.0",
@@ -57,7 +57,11 @@
     "can-bus",
     "education",
     "typescript",
-    "embedded32"
+    "embedded32",
+    "obd-ii",
+    "lin-bus",
+    "iso-tp",
+    "uds"
   ],
   "author": "Mukesh Mani Tripathi",
   "license": "MIT",

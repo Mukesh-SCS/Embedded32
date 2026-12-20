@@ -4,7 +4,6 @@ import * as fs from 'fs';
 import { ConfigLoader } from './config-loader';
 import { PluginManager } from './plugin-manager';
 import { Supervisor, Logger } from '@embedded32/supervisor';
-import { spawn, ChildProcessWithoutNullStreams } from 'child_process';
 import * as path from 'path';
 
 /**
@@ -295,34 +294,6 @@ async function addPlugin(pluginName?: string): Promise<void> {
   console.log('');
   console.log('  💡 Configure it in embedded32.yaml and restart');
   console.log('');
-}
-
-/**
- * Attempt to start the embedded32-dashboard dev server (Vite) on port 5173.
- * Returns the spawned process or undefined if startup failed.
- */
-async function tryStartDashboardDevServer(): Promise<ChildProcessWithoutNullStreams | undefined> {
-  try {
-    const dashboardDir = path.resolve(process.cwd(), 'embedded32-dashboard');
-    const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-    const proc = spawn(npmCmd, ['run', 'dev'], {
-      cwd: dashboardDir,
-      stdio: 'inherit',
-      shell: false,
-    });
-
-    proc.on('error', (err) => {
-      console.error(`  ⚠️  Dashboard dev server failed to start: ${err.message}`);
-    });
-    if (proc.stdin && proc.stdout && proc.stderr) {
-      return proc as ChildProcessWithoutNullStreams;
-    }
-    return undefined;
-  } catch (err) {
-    const e = err as Error;
-    console.error(`  ⚠️  Could not start dashboard dev server: ${e.message}`);
-    return undefined;
-  }
 }
 
 /**

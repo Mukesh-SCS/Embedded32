@@ -121,7 +121,17 @@ const API_SMOKE = {
   },
   '@embedded32/core': {
     moduleType: 'esm',
-    code: `import { Scheduler } from '@embedded32/core';\nconst s = new Scheduler();\nif (!s) throw new Error('Scheduler missing');\nconsole.log('ok');`,
+    code: `import { Runtime, CANGatewayModule } from '@embedded32/core';
+const runtime=new Runtime({logLevel:'error'});
+runtime.registerModule(new CANGatewayModule());
+const bus=runtime.getMessageBus();
+let got;
+bus.subscribe('can.rx',msg=>{got=msg.payload});
+await runtime.start();
+await bus.publish('can.tx',{id:0x123,extended:false,data:[1,2,3]});
+await runtime.stop();
+if(got?.id!==0x123||got.data[2]!==3||bus.getSubscriberCount('can.tx'))throw new Error('Virtual gateway failed');
+console.log('ok');`,
   },
   '@embedded32/j1939': {
     moduleType: 'esm',
@@ -182,12 +192,12 @@ function collectTransitiveInternalDeps(pkgName, allPackages) {
 }
 
 function installTarballs(projectDir, tarballPaths) {
-  for (const tarball of tarballPaths) {
-    const install = run('npm', ['install', tarball], { cwd: projectDir });
-    if (!install.ok) {
-      throw new Error(`npm install ${path.basename(tarball)} failed:\n${install.stderr}`);
-    }
-  }
+  // Resolve all local tarballs in one transaction so internal dependencies never
+  // fall back to an older release on npm during a release rehearsal.
+  const install = run('npm', ['install', '--no-audit', '--no-fund', ...tarballPaths], {
+    cwd: projectDir,
+  });
+  if (!install.ok) throw new Error('Installing packed workspaces failed: ' + install.stderr);
 }
 
 function smokeApi(projectDir, spec) {
@@ -226,6 +236,47 @@ function smokeCli(projectDir, spec) {
     throw new Error(`${spec.bin} --version failed`);
   }
 
+  if (spec.bin === 'embedded32-tools') {
+    const manifest = readJson(
+      path.join(projectDir, 'node_modules', '@embedded32', 'tools', 'package.json')
+    );
+    if (!version.stdout.includes('v' + manifest.version)) throw new Error('Incorrect CLI version');
+    for (const args of [
+      ['lab'],
+      ['simulate', 'vehicle/basic-truck', '--duration', '0.6', '--out', 'drive.json'],
+      ['log', 'sim', '--duration', '0.5', '--out', 'bus.jsonl'],
+    ]) {
+      const result = run(cmd, args, { cwd: projectDir, timeout: 15000 });
+      if (!result.ok)
+        throw new Error('Packed command failed: ' + args.join(' ') + ' ' + result.stderr);
+    }
+    if (
+      !fs
+        .readFileSync(path.join(projectDir, 'Embedded32-Lab.html'), 'utf8')
+        .includes('Vehicle network lab')
+    )
+      throw new Error('Missing standalone lab');
+    for (const args of [
+      ['lab'],
+      ['simulate', '--duration', '0'],
+      ['simulate', '--out', 'unbounded.json'],
+      ['log', 'sim', '--duration', '0.2', '--out', 'bus.jsonl'],
+    ]) {
+      const result = run(cmd, args, { cwd: projectDir, timeout: 5000 });
+      if (result.ok || !result.stderr.trim())
+        throw new Error('Expected a clear CLI error for ' + args.join(' '));
+    }
+    const trace = readJson(path.join(projectDir, 'drive.json'));
+    if (!trace.frames.some((f) => f.id === '18F00400' && f.data[3] === 144 && f.data[4] === 26))
+      throw new Error('Missing 850 rpm frame');
+    const lines = fs
+      .readFileSync(path.join(projectDir, 'bus.jsonl'), 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    if (!lines.some((f) => f.pgn === 0xfeee))
+      throw new Error('Logged trace has no temperature frames');
+  }
   const invalid = run(cmd, ['definitely-not-a-command'], { cwd: projectDir });
   if (invalid.ok || invalid.status === 0) {
     throw new Error(`${spec.bin} invalid command should exit non-zero`);

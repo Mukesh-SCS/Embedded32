@@ -4,10 +4,10 @@ Embedded32 uses **Lerna fixed versioning** for the `@embedded32/*` npm scope. Re
 
 ## Mechanism: Lerna (retained)
 
-| Decision                  | Rationale                                                                                               |
-| ------------------------- | ------------------------------------------------------------------------------------------------------- |
-| **Keep Lerna**            | Already manages 12 packages, fixed `1.0.0` version in `lerna.json`, and `lerna run build/test` is wired |
-| **Do not add Changesets** | Would duplicate Lerna; increases release complexity for a small maintainer team                         |
+| Decision                  | Rationale                                                                                                  |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| **Keep Lerna**            | Already manages the workspaces, fixed `2.0.0` version in `lerna.json`, and `lerna run build/test` is wired |
+| **Do not add Changesets** | Would duplicate Lerna; increases release complexity for a small maintainer team                            |
 
 Changesets may be reconsidered if packages need **independent versioning** later.
 
@@ -51,7 +51,7 @@ Optional flags:
 
 - **Fixed monorepo version** - all public packages share one version in `lerna.json`
 - **Semver** - patch for fixes, minor for features, major only for documented breaking changes
-- **Internal deps** - `@embedded32/*` dependencies must match the release version (currently pinned `1.0.0`)
+- **Internal deps** - `@embedded32/*` dependencies must match the release version (currently `^2.0.0`)
 
 ## Changelog
 
@@ -84,13 +84,7 @@ npm run release:dry-run -- --skip-verify
 npx lerna publish from-package --yes --dist-tag latest
 ```
 
-Set provenance when publishing:
-
-```bash
-NPM_CONFIG_PROVENANCE=true npm publish
-```
-
-Lerna passes through npm config when configured.
+The GitHub workflow sets provenance in its publish job. The repository root is private.
 
 ## npm tags
 

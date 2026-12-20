@@ -16,11 +16,11 @@ const ENGINE_SA = 0x00;
 
 /**
  * TODO: Build an 8-byte DM1 payload with:
- * - MIL lamp ON (byte 0 bit 2 → use 0x04)
- * - SPN 26 (Engine Coolant Temperature), FMI 0 (above normal), OC 1
+ * - MIL lamp ON (byte 0 bit 6 → use 0x40)
+ * - SPN 110 (Engine Coolant Temperature), FMI 0 (above normal), OC 1
  *
- * Hint from course docs: bytes 1-4 encode the first DTC.
- * Example from examples/j1939-diagnostics.ts: [0x04, 0x1a, 0x00, 0x00, 0x01, ...]
+ * Hint from course docs: zero-based indexes 2 to 5 encode the first DTC.
+ * Example from examples/j1939-diagnostics.ts: [0x40, 0xff, 0x6e, 0x00, 0x00, 0x01, ...]
  */
 function buildCoolantFaultDm1(): number[] {
   // TODO: return correct 8-byte array
@@ -42,6 +42,11 @@ async function main(): Promise<void> {
   }
 
   const dtc = message.activeDTCs[0];
+  if (!dtc) {
+    console.error('No DTC decoded. Check the two lamp bytes and the four DTC bytes.');
+    process.exitCode = 1;
+    return;
+  }
   const dm1Id = buildJ1939Id({ priority: 6, pgn: PGN_DM1, sa: ENGINE_SA });
 
   console.log(`LAB04_DM1_ID=0x${dm1Id.toString(16).toUpperCase()}`);

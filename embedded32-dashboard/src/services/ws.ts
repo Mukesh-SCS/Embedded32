@@ -1,30 +1,42 @@
-let socket: WebSocket | null = null;
-
-export function connectWS(url: string, onMessage: (msg: any) => void) {
-  socket = new WebSocket(url);
-
-  socket.onmessage = (event) => {
-    const data = JSON.parse(event.data);
-    onMessage(data);
-  };
-
-  socket.onopen = () => console.log('Connected to Embedded32 bridge');
-  socket.onclose = () => console.log('Disconnected');
-  socket.onerror = (error) => console.error('WebSocket error:', error);
+let socket: WebSocket | undefined;
+export function connectWS(
+  url: string,
+  onMessage: (msg: any) => void,
+  status: (ready: boolean) => void
+) {
+  disconnectWS();
+  try {
+    const ws = new WebSocket(url);
+    socket = ws;
+    ws.onopen = () => {
+      if (socket === ws) status(true);
+    };
+    ws.onclose = () => {
+      if (socket === ws) {
+        socket = undefined;
+        status(false);
+      }
+    };
+    ws.onerror = () => {
+      if (socket === ws) status(false);
+    };
+    ws.onmessage = (event) => {
+      if (socket !== ws) return;
+      try {
+        onMessage(JSON.parse(event.data));
+      } catch {
+        console.warn('Ignored malformed dashboard message');
+      }
+    };
+  } catch {
+    status(false);
+  }
 }
-
 export function disconnectWS() {
-  if (socket) {
-    socket.close();
-    socket = null;
-  }
+  const previous = socket;
+  socket = undefined;
+  previous?.close();
 }
-
-export function sendCommand(cmd: any) {
-  if (socket && socket.readyState === WebSocket.OPEN) {
-    socket.send(JSON.stringify(cmd));
-    console.log('Sent command:', cmd);
-  } else {
-    console.warn('WebSocket not connected, cannot send command:', cmd);
-  }
+export function sendCommand(cmd: unknown) {
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(cmd));
 }

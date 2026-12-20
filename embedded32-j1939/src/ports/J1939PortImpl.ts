@@ -2,7 +2,7 @@
  * J1939 Port Implementation
  *
  * Provides J1939 PGN-level communication over a CAN port.
- * Handles Transport Protocol (BAM, RTS/CTS) automatically.
+ * Broadcast transport only. Addressed multi-packet sessions require RTS/CTS.
  */
 
 import { IJ1939Port, J1939Message, PGNCallback, PGN, TP_CM } from '../interfaces/J1939Port.js';
@@ -31,7 +31,8 @@ export class J1939PortImpl extends EventEmitter implements IJ1939Port {
   private sourceAddress: number;
   private priority: number = 6;
   private pgnCallbacks: Map<number | '*', PGNCallback[]> = new Map();
-  private tpSessions: Map<string, TPSession> = new Map();
+  private tpSessions = new Map<number, TPSession>();
+  private broadcasting = false;
 
   // TP constants
   private readonly TP_TIMEOUT_MS = 1250;
@@ -50,16 +51,22 @@ export class J1939PortImpl extends EventEmitter implements IJ1939Port {
    * Send a PGN message
    */
   async sendPGN(pgn: number, data: number[], da: number = 0xff): Promise<void> {
+    if (Array.from(data).some((b) => !Number.isInteger(b) || b < 0 || b > 255))
+      throw new RangeError('Invalid J1939 byte');
     if (data.length <= 8) {
       // Single frame
       await this.sendSingleFrame(pgn, data, da);
     } else if (data.length <= this.MAX_TP_BYTES) {
-      // Multi-frame via BAM (broadcast) or RTS/CTS (destination-specific)
-      if (da === 0xff) {
-        await this.sendBAM(pgn, data);
-      } else {
-        // For now, use BAM for all multi-packet (RTS/CTS in future)
-        await this.sendBAM(pgn, data);
+      if (da !== 255)
+        throw new Error(
+          'Addressed multi-packet transfers require RTS/CTS, which this port does not implement'
+        );
+      if (this.broadcasting) throw new Error('BAM transfer already in progress');
+      this.broadcasting = true;
+      try {
+        await this.sendBAM(pgn, [...data]);
+      } finally {
+        this.broadcasting = false;
       }
     } else {
       throw new Error(`Message too large: ${data.length} bytes (max ${this.MAX_TP_BYTES})`);
@@ -72,7 +79,7 @@ export class J1939PortImpl extends EventEmitter implements IJ1939Port {
   private async sendSingleFrame(pgn: number, data: number[], da: number): Promise<void> {
     // Pad to 8 bytes with 0xFF
     const paddedData = [...data];
-    while (paddedData.length < 8) {
+    while (pgn !== PGN.REQUEST && paddedData.length < 8) {
       paddedData.push(0xff);
     }
 
@@ -204,6 +211,7 @@ export class J1939PortImpl extends EventEmitter implements IJ1939Port {
     const parsed = parseJ1939Id(frame.id);
     const pgn = parsed.pgn;
 
+    if (parsed.pf < 240 && parsed.ps !== 0xff && parsed.ps !== this.sourceAddress) return;
     // Check for Transport Protocol messages
     if (pgn === PGN.TP_CM) {
       this.handleTPCM(frame, parsed);
@@ -226,7 +234,7 @@ export class J1939PortImpl extends EventEmitter implements IJ1939Port {
       pgn,
       priority: parsed.priority,
       sa: parsed.sa,
-      da: parsed.ps, // For PDU1, PS is destination
+      da: parsed.pf < 240 ? parsed.ps : 0xff,
       data: frame.data,
       timestamp: frame.timestamp,
     };
@@ -238,6 +246,8 @@ export class J1939PortImpl extends EventEmitter implements IJ1939Port {
    * Handle TP.CM (Connection Management) message
    */
   private handleTPCM(frame: CANFrame, parsed: any): void {
+    this.cleanupSessions();
+    if (parsed.ps !== 255) return;
     const controlByte = frame.data[0];
 
     if (controlByte === TP_CM.BAM) {
@@ -246,8 +256,16 @@ export class J1939PortImpl extends EventEmitter implements IJ1939Port {
       const totalPackets = frame.data[3];
       const pgn = frame.data[5] | (frame.data[6] << 8) | (frame.data[7] << 16);
 
-      const sessionKey = `${parsed.sa}_${pgn}`;
-      this.tpSessions.set(sessionKey, {
+      this.tpSessions.delete(parsed.sa);
+      if (
+        frame.data.length !== 8 ||
+        totalBytes < 9 ||
+        totalBytes > this.MAX_TP_BYTES ||
+        totalPackets !== Math.ceil(totalBytes / 7) ||
+        pgn > 0x3ffff
+      )
+        return;
+      this.tpSessions.set(parsed.sa, {
         pgn,
         totalBytes,
         totalPackets,
@@ -265,34 +283,29 @@ export class J1939PortImpl extends EventEmitter implements IJ1939Port {
   private handleTPDT(frame: CANFrame, parsed: any): void {
     const sequenceNumber = frame.data[0];
 
-    // Find matching session
-    for (const [key, session] of this.tpSessions.entries()) {
-      if (session.sourceAddress === parsed.sa) {
-        // Store packet data
-        const startIdx = (sequenceNumber - 1) * 7;
-        for (let i = 1; i < 8 && startIdx + i - 1 < session.totalBytes; i++) {
-          session.data[startIdx + i - 1] = frame.data[i];
-        }
-
-        session.receivedPackets.push(sequenceNumber);
-
-        // Check if complete
-        if (session.receivedPackets.length >= session.totalPackets) {
-          // Deliver complete message
-          const message: J1939Message = {
-            pgn: session.pgn,
-            priority: 7,
-            sa: session.sourceAddress,
-            da: 0xff,
-            data: session.data.slice(0, session.totalBytes),
-            timestamp: Date.now(),
-          };
-
-          this.notifyCallbacks(session.pgn, message);
-          this.tpSessions.delete(key);
-        }
-        break;
-      }
+    if (parsed.ps !== 255) return;
+    this.cleanupSessions();
+    const session = this.tpSessions.get(parsed.sa);
+    if (!session) return;
+    if (frame.data.length !== 8 || sequenceNumber !== session.receivedPackets.length + 1) {
+      this.tpSessions.delete(parsed.sa);
+      return;
+    }
+    session.startTime = Date.now();
+    session.receivedPackets.push(sequenceNumber);
+    const offset = (sequenceNumber - 1) * 7;
+    for (let i = 0; i < 7 && offset + i < session.totalBytes; i++)
+      session.data[offset + i] = frame.data[i + 1];
+    if (sequenceNumber === session.totalPackets) {
+      this.tpSessions.delete(parsed.sa);
+      this.notifyCallbacks(session.pgn, {
+        pgn: session.pgn,
+        priority: parsed.priority,
+        sa: parsed.sa,
+        da: 0xff,
+        data: session.data,
+        timestamp: frame.timestamp ?? Date.now(),
+      });
     }
   }
 
@@ -300,6 +313,7 @@ export class J1939PortImpl extends EventEmitter implements IJ1939Port {
    * Handle Request PGN
    */
   private handleRequest(frame: CANFrame, parsed: any): void {
+    if (frame.data.length < 3) return;
     const requestedPGN = frame.data[0] | (frame.data[1] << 8) | (frame.data[2] << 16);
     this.emit('request', requestedPGN, parsed.sa);
   }
@@ -308,6 +322,7 @@ export class J1939PortImpl extends EventEmitter implements IJ1939Port {
    * Notify registered callbacks
    */
   private notifyCallbacks(pgn: number, message: J1939Message): void {
+    this.emit('message', message);
     // Specific PGN callbacks
     const callbacks = this.pgnCallbacks.get(pgn);
     if (callbacks) {

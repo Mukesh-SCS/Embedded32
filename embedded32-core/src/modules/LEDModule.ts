@@ -15,9 +15,9 @@ export class LEDModule extends BaseModule {
   onStart() {
     this.log('LED module started');
 
-    this.bus.subscribe('led.on', () => this.turnOn());
-    this.bus.subscribe('led.off', () => this.turnOff());
-    this.bus.subscribe('led.blink', (msg: any) => this.blink(msg.payload?.interval || 500));
+    this.bus.subscribe('led.on', this.onOnCommand);
+    this.bus.subscribe('led.off', this.onOffCommand);
+    this.bus.subscribe('led.blink', this.onBlinkCommand);
   }
 
   private turnOn() {
@@ -49,7 +49,13 @@ export class LEDModule extends BaseModule {
     }
   }
 
+  private readonly onOnCommand = () => this.turnOn();
+  private readonly onOffCommand = () => this.turnOff();
+  private readonly onBlinkCommand = (msg: any) => this.blink(msg.payload?.interval || 500);
   onStop() {
+    this.bus.unsubscribe('led.blink', this.onBlinkCommand);
+    this.bus.unsubscribe('led.off', this.onOffCommand);
+    this.bus.unsubscribe('led.on', this.onOnCommand);
     this.clearBlink();
     this.log('LED module stopped');
   }

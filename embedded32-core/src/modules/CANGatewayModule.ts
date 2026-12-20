@@ -1,48 +1,28 @@
 import { BaseModule } from './Module.js';
+import { VirtualCANPort, type CANFrame } from '@embedded32/can';
 
+/** Bridge the runtime bus to a named, process-local virtual CAN bus. */
 export class CANGatewayModule extends BaseModule {
-  private can: any; // TODO Placeholder for actual CAN interface (future embedded32-can)
-
-  constructor(name = 'can-gateway') {
-    super(name, '1.0.0');
+  private port?: VirtualCANPort;
+  constructor(
+    name = 'can-gateway',
+    private readonly busName = 'vcan0'
+  ) {
+    super(name, '2.0.0');
   }
-
-  onInit() {
-    this.log('CAN Gateway initialized');
-
-    // TODO: Replace with real CAN interface once embedded32-can is ready
-    this.can = {
-      send: (frame: any) => this.log('CAN TX:', frame),
-      onMessage: (handler: any) => {
-        // Simulated CAN listener
-        setInterval(() => {
-          handler({
-            id: 0x123,
-            data: [0x01, 0x02, 0x03],
-            timestamp: Date.now(),
-          });
-        }, 3000);
-      },
-    };
-  }
+  private readonly send = (msg: { payload: CANFrame }) => this.port?.send(msg.payload);
 
   onStart() {
-    this.log('CAN Gateway started');
-
-    // Forward CAN messages → message bus
-    this.can.onMessage((frame: any) => {
-      this.bus.publish('can.rx', frame);
+    if (this.port) return;
+    this.port = new VirtualCANPort(this.busName);
+    this.port.onFrame((frame) => {
+      this.bus.publish('can.rx', frame).catch((error: unknown) => this.log(String(error), 'error'));
     });
-
-    // Listen for internal messages → send to CAN
-    this.bus.subscribe('can.tx', (msg: any) => {
-      this.can.send(msg.payload);
-    });
-
-    this.log('CAN Gateway connected (simulation mode)');
+    this.bus.subscribe('can.tx', this.send);
   }
-
   onStop() {
-    this.log('CAN Gateway stopped');
+    this.bus.unsubscribe('can.tx', this.send);
+    this.port?.close();
+    this.port = undefined;
   }
 }

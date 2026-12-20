@@ -1,7 +1,7 @@
 {
   "name": "@embedded32/tools",
-  "version": "1.0.1",
-  "description": "Command-line CAN and J1939 monitoring, logging, and simulation tools for Embedded32",
+  "version": "2.0.0",
+  "description": "Offline vehicle lab, CAN/J1939 trace capture and ECU simulation for Node.js",
   "main": "./dist/cli.js",
   "types": "./dist/cli.d.ts",
   "type": "module",
@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/cli.d.ts",
       "import": "./dist/cli.js"
+    },
+    "./dashboard": {
+      "types": "./dist/dashboard.d.ts",
+      "import": "./dist/dashboard.js"
     }
   },
   "bin": {
@@ -20,7 +24,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node ../scripts/build-lab.mjs --copy",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "clean": "node ../scripts/clean-dist.mjs",
     "prepack": "node ../scripts/copy-license.mjs && npm run build",
@@ -28,10 +32,10 @@
     "test": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js"
   },
   "dependencies": {
-    "@embedded32/can": "^1.0.1",
-    "@embedded32/core": "^1.0.1",
-    "@embedded32/j1939": "^1.0.1",
-    "@embedded32/sim": "^1.0.1",
+    "@embedded32/can": "^2.0.0",
+    "@embedded32/core": "^2.0.0",
+    "@embedded32/j1939": "^2.0.0",
+    "@embedded32/sim": "^2.0.0",
     "commander": "^14.0.2",
     "ws": "^8.21.0"
   },
@@ -62,12 +66,16 @@
     "simulation",
     "typescript",
     "education",
-    "embedded32"
+    "embedded32",
+    "obd-ii",
+    "lin-bus",
+    "iso-tp",
+    "uds"
   ],
   "author": "Mukesh Mani Tripathi",
   "license": "MIT",
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.9.0"
   },
   "sideEffects": false
 }

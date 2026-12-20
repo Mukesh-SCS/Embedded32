@@ -70,7 +70,7 @@ None when using `MockCANDriver`. Production gateways typically use Linux SocketC
 
 ## Version compatibility
 
-`@embedded32/bridge@1.0.0` (ESM) must pair with `@embedded32/j1939@1.0.0` and `@embedded32/ethernet@1.0.0`.
+`@embedded32/bridge@2.0.0` (ESM) must pair with `@embedded32/j1939@2.0.0` and `@embedded32/ethernet@2.0.0`.
 
 ## License
 

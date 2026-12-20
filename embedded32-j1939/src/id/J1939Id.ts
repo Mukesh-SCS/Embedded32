@@ -15,7 +15,7 @@ export interface ParsedJ1939Id {
  * Priority (3) | Reserved (1) | Data Page (1) | PDU Format (8) | PDU Specific (8) | Source Address (8)
  *
  * Example:
- *   0x18F00401 → priority=3, pgn=0xF004, sa=0x01
+ *   0x18F00401 → priority=6, pgn=0xF004, sa=0x01
  */
 export function parseJ1939Id(id: number): ParsedJ1939Id {
   const priority = (id >> 26) & 0x7;
@@ -24,7 +24,7 @@ export function parseJ1939Id(id: number): ParsedJ1939Id {
   const ps = (id >> 8) & 0xff;
   const sa = id & 0xff;
 
-  let pgn = (dp << 16) | (pf << 8);
+  let pgn = (((id >>> 24) & 3) << 16) | (pf << 8);
 
   // PDU1 (pf < 240): PS is destination address, not part of PGN
   // PDU2 (pf >= 240): PS is part of PGN
@@ -47,12 +47,12 @@ export function parseJ1939Id(id: number): ParsedJ1939Id {
  * Build a J1939 29-bit CAN identifier from components
  *
  * @param priority - Message priority (0-7, lower = higher priority)
- * @param pgn - Parameter Group Number (0x0000 - 0x1FFFF)
+ * @param pgn - Parameter Group Number (0x0000 - 0x3FFFF)
  * @param sa - Source Address (0x00 - 0xFF, typically 0x80 for gateway)
  * @param da - Destination Address (0x00 - 0xFF, only used for PDU1 messages)
  *
  * Example:
- *   buildJ1939Id({ pgn: 0xF004, sa: 0x01 })
+ *   buildJ1939Id({ priority: 6, pgn: 0xF004, sa: 0x01 })
  *   → 0x18F00401
  */
 export function buildJ1939Id({
@@ -66,7 +66,7 @@ export function buildJ1939Id({
   sa?: number;
   da?: number;
 }): number {
-  const dp = (pgn >> 16) & 0x1;
+  const pages = (pgn >> 16) & 3;
   const pf = (pgn >> 8) & 0xff;
   let ps = da;
 
@@ -77,7 +77,7 @@ export function buildJ1939Id({
 
   const id =
     ((priority & 0x7) << 26) |
-    ((dp & 0x1) << 24) |
+    (pages << 24) |
     ((pf & 0xff) << 16) |
     ((ps & 0xff) << 8) |
     (sa & 0xff);

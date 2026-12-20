@@ -1,13 +1,10 @@
 # Getting started
 
-Complete this guide in about **15 minutes** using only a Node.js workstation - no CAN adapter required.
+For the fastest start, open the **vehicle lab** from the homepage or double-click `apps/site/public/vehicle-lab.html` in an extracted copy of the repository. Run a short drive, simulate overheating and export the J1939 messages. The HTML file works offline.
 
 ## Prerequisites
 
-- **Node.js** 18 or newer (`node --version`)
-- **npm** 9 or newer (`npm --version`)
-- **Git**
-- Optional: `npx tsx` (installed on demand) for TypeScript examples
+For programming exercises, use Node.js 22 or 24, npm 9 or newer and Git. The repository includes the TypeScript runner as a development dependency. No vehicle adapter is needed.
 
 ## 1. Clone and install
 
@@ -18,7 +15,7 @@ npm ci
 npm run build
 ```
 
-If `npm ci` fails, run `npm install` once and report a lockfile issue.
+When using an extracted ZIP, open the folder that contains the root `package-lock.json` and start with `npm ci`.
 
 ## 2. Install packages (monorepo)
 
@@ -32,22 +29,21 @@ npm install @embedded32/can @embedded32/j1939
 
 ## 3. Start a simulated ECU network
 
-From the repository root:
-
-```bash
-npx embedded32-tools simulate vehicle/basic-truck
+```sh
+npx embedded32-tools simulate vehicle/basic-truck --duration 3
+npx embedded32-tools simulate vehicle/overheat --duration 5 --out warning.json
 ```
 
-You should see decoded J1939 traffic from simulated **engine**, **transmission**, and **diagnostic tool** ECUs on a virtual bus.
+Compare the normal and hot runs. Engine speed appears in EEC1 and coolant in ET1. The hot profile reports 112 °C and a DM1 warning for SPN 110, FMI 16. Use a fresh filename on each run. Import `warning.json` into the browser demo to replay the sequence.
 
-Press `Ctrl+C` to stop.
+Each `monitor sim` or `log sim` command creates its own in-process simulator. The `log` command writes JSON Lines for analysis. Use `simulate --out` to create a browser trace.
 
 ## 4. Send and decode one J1939 message
 
 Run the hardware-free example:
 
 ```bash
-npx tsx examples/j1939-basic.ts
+node --import tsx examples/j1939-basic.ts
 ```
 
 Expected output includes:
@@ -77,7 +73,7 @@ import { parseJ1939Id, decodeJ1939, formatJ1939Message } from '@embedded32/j1939
 
 const frame = {
   id: 0x18fef100,
-  data: [0x40, 0x1f, 0, 0, 0, 0, 0, 0],
+  data: [0xff, 0, 0x48, 0xff, 0xff, 0xff, 0xff, 0xff],
   extended: true,
 };
 
@@ -105,13 +101,13 @@ Starts the supervisor-backed demo with simulators and optional local dashboard i
 | ---------------------------------------- | ------------------------------------- | ----------------------------------------- |
 | `Cannot find module '@embedded32/j1939'` | Build not run or not in monorepo root | `npm run build` from repository root      |
 | `embedded32-tools: command not found`    | CLI not on PATH                       | Use `npx embedded32-tools` from repo root |
-| `tsx` not found                          | tsx not installed                     | `npx tsx examples/j1939-basic.ts`         |
+| `tsx` not found                          | Development dependencies missing      | `npm ci --include=dev`                    |
 | Simulation shows no traffic              | Profile path wrong                    | Use `vehicle/basic-truck` exactly         |
 | Type errors in examples                  | Stale `dist/`                         | `npm run build`                           |
 
 ## Optional SocketCAN (Linux / WSL)
 
-Only needed for hardware labs:
+This optional Linux exercise uses the kernel virtual interface and requires the optional `socketcan` module. The monitor will wait until a separate SocketCAN producer supplies traffic. Use `npx embedded32-tools monitor sim --duration 3` to generate your own traffic in memory.
 
 ```bash
 sudo modprobe vcan

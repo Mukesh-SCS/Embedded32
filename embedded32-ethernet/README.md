@@ -43,7 +43,7 @@ None - uses host networking stack. MQTT labs need a broker (local or classroom s
 
 ## Browser compatibility
 
-**Node.js only** in v1.0. Browser clients may consume MQTT/WebSocket via other stacks; this package targets gateway hosts.
+**Node.js only** in this release. Browser clients may consume MQTT/WebSocket via other stacks; this package targets gateway hosts.
 
 ## Common errors
 
@@ -61,7 +61,7 @@ None - uses host networking stack. MQTT labs need a broker (local or classroom s
 
 ## Version compatibility
 
-`@embedded32/ethernet@1.0.0` with `@embedded32/bridge@1.0.0`.
+`@embedded32/ethernet@2.0.0` with `@embedded32/bridge@2.0.0`.
 
 ## License
 

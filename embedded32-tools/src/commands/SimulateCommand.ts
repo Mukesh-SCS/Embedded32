@@ -1,159 +1,54 @@
-/**
- * Simulate Command - Phase 2
- *
- * Runs vehicle simulation from a profile.
- *
- * Usage:
- *   embedded32 simulate vehicle/basic-truck
- */
+import { capture, newFile, options } from './Traffic.js';
 
-import * as path from 'path';
-import * as fs from 'fs';
-import { fileURLToPath } from 'url';
-
-// ESM equivalent of __dirname
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-export interface SimulateOptions {
-  profile: string;
-  duration?: number;
-}
-
-/**
- * Get the profiles directory
- */
-function getProfilesDir(): string {
-  // Try multiple locations
-  const locations = [
-    path.resolve(__dirname, '../../../embedded32-sim/vehicle-profiles'),
-    path.resolve(__dirname, '../../embedded32-sim/vehicle-profiles'),
-    path.resolve(process.cwd(), 'embedded32-sim/vehicle-profiles'),
-  ];
-
-  for (const loc of locations) {
-    if (fs.existsSync(loc)) {
-      return loc;
-    }
-  }
-
-  return locations[0];
-}
-
-/**
- * Parse profile name (e.g., "vehicle/basic-truck" -> "basic-truck")
- */
-function parseProfileName(profileArg: string): string {
-  // Handle "vehicle/basic-truck" format
-  if (profileArg.startsWith('vehicle/')) {
-    return profileArg.substring(8);
-  }
-  return profileArg;
-}
-
-/**
- * Run simulation command
- */
-export async function runSimulateCommand(args: string[]): Promise<void> {
-  if (args.length === 0) {
-    printSimulateHelp();
+export async function runSimulateCommand(args: string[]) {
+  if (args.includes('--help') || args.includes('-h')) {
+    console.log(
+      'embedded32-tools simulate [vehicle/basic-truck | vehicle/basic-car | vehicle/overheat] [--duration seconds] [--out trace.json]\nUse Ctrl+C to stop. JSON exports work in the browser demo.'
+    );
     return;
   }
-
-  const profileArg = args[0];
-  const profileName = parseProfileName(profileArg);
-  const profilesDir = getProfilesDir();
-  const profilePath = path.join(profilesDir, `${profileName}.json`);
-
-  // Check if profile exists
-  if (!fs.existsSync(profilePath)) {
-    console.error(`\n  ❌ Profile not found: ${profileName}`);
-    console.error(`     Looking in: ${profilesDir}`);
-    console.error(`\n  Available profiles:`);
-
+  const profile = args[0] && !args[0].startsWith('-') ? args.shift()! : 'basic-truck';
+  const source = 'vehicle/' + profile.replace(/^vehicle\//, '');
+  const { duration, out } = options(args);
+  if (out && (!duration || duration > 90))
+    throw new Error(
+      'For JSON export, use --duration 0.2 to 90 seconds (browser limit 5,000 frames).'
+    );
+  const frames: { timestampMs: number; id: string; data: number[]; extended: boolean }[] = [];
+  let first: number | undefined;
+  await capture(
+    source,
+    duration,
+    (f) => {
+      if (!out) return;
+      const now = f.timestamp ?? Date.now();
+      first ??= now;
+      if (frames.length >= 5000) throw new Error('Trace too long. Use a shorter duration.');
+      frames.push({
+        timestampMs: Math.max(0, now - first),
+        id: f.id.toString(16).toUpperCase().padStart(8, '0'),
+        data: f.data,
+        extended: true,
+      });
+    },
+    true
+  );
+  if (out) {
+    if (!frames.length) throw new Error('No frames captured');
+    const file = newFile(out);
     try {
-      const profiles = fs
-        .readdirSync(profilesDir)
-        .filter((f) => f.endsWith('.json'))
-        .map((f) => f.replace('.json', ''));
-
-      for (const p of profiles) {
-        console.error(`    • vehicle/${p}`);
-      }
-    } catch (e) {
-      console.error(`    (no profiles found)`);
+      file.write(
+        JSON.stringify({
+          format: 'embedded32-trace-v1',
+          scenario: source,
+          source: 'synthetic',
+          description: 'Local vehicle simulation',
+          frames,
+        }) + '\n'
+      );
+    } finally {
+      file.close();
     }
-
-    process.exit(1);
+    console.log('Saved %d frames to %s', frames.length, out);
   }
-
-  // Dynamic import of SimulationRunner
-  try {
-    const { SimulationRunner } = await import('@embedded32/sim');
-
-    const runner = new SimulationRunner();
-    runner.loadProfile(profilePath);
-
-    // Handle shutdown
-    let isShuttingDown = false;
-    const handleShutdown = () => {
-      if (isShuttingDown) return;
-      isShuttingDown = true;
-      console.log('\n\n  ⏹️  Stopping simulation...');
-      runner.stop();
-      process.exit(0);
-    };
-
-    process.on('SIGINT', handleShutdown);
-    process.on('SIGTERM', handleShutdown);
-
-    // Start simulation
-    await runner.start();
-
-    // Keep running
-    await new Promise(() => {});
-  } catch (err: any) {
-    console.error(`\n  ❌ Failed to start simulation: ${err.message}`);
-
-    if (err.code === 'ERR_MODULE_NOT_FOUND') {
-      console.error(`\n  Please build the project first:`);
-      console.error(`    npm run build`);
-    }
-
-    process.exit(1);
-  }
-}
-
-/**
- * Print help
- */
-function printSimulateHelp(): void {
-  console.log(`
-╔════════════════════════════════════════════════════════════════════════════╗
-║                         EMBEDDED32 SIMULATE                                ║
-╚════════════════════════════════════════════════════════════════════════════╝
-
-Run a vehicle simulation from a profile.
-
-Usage:
-  embedded32 simulate <profile>
-
-Examples:
-  embedded32 simulate vehicle/basic-truck
-
-Available Profiles:
-  vehicle/basic-truck    Heavy-duty truck with Engine, Transmission, Diag Tool
-
-What happens:
-  1. Virtual CAN bus is created (in-memory)
-  2. ECUs start and claim addresses
-  3. ECUs broadcast J1939 PGNs at configured rates
-  4. Diagnostic tool sends PGN requests
-  5. All traffic is decoded and displayed
-
-Output format:
-  CAN_ID    LEN  DATA                       PGN     NAME                   SA
-
-  18F00400  8    F0 FF 9C 9C 60 00 FF FF   PGN=F004 Electronic Engine...  SA=00
-`);
 }

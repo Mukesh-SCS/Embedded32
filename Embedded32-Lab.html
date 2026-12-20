@@ -1,0 +1,1311 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Vehicle Network Lab | Embedded32</title>
+    <meta
+      name="description"
+      content="Learn CAN, J1939, OBD-II, UDS over ISO-TP and LIN with a free offline vehicle simulator. Change the readings and decode each byte."
+    />
+    <style>
+      * {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+  color: #172f2c;
+  background: #f2f5f1;
+  --line: #d7e0da;
+  --green: #116950;
+  --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+}
+.wrap {
+  max-width: 1176px;
+  margin: auto;
+  padding: 0 28px;
+}
+header {
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+.bar,
+.brand,
+.intro,
+.buttons,
+.readings,
+#practice,
+.label,
+button,
+.sliders,
+nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bar {
+  height: 68px;
+}
+.brand {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  margin-right: auto;
+  gap: 0;
+}
+.brand svg {
+  margin-right: 10px;
+}
+.brand span {
+  color: var(--green);
+}
+button,
+select,
+input[type='text'],
+input[type='number'] {
+  color: inherit;
+  background: white;
+  font: inherit;
+  font-size: 14px;
+  padding: 9px 14px;
+  border: 1px solid #cad6cf;
+  border-radius: 9px;
+  font-weight: 600;
+}
+button {
+  cursor: pointer;
+  justify-content: center;
+  line-height: 1.4;
+}
+button:hover,
+select:hover {
+  border-color: var(--green);
+  background: #edfaf4;
+}
+:focus-visible {
+  outline: 3px solid #208bb8;
+  outline-offset: 3px;
+}
+.solid,
+.solid:hover,
+#protocols button[aria-pressed='true'] {
+  background: #124c40;
+  border-color: #124c40;
+  color: white;
+}
+.solid {
+  min-width: 126px;
+}
+.offline,
+.label,
+footer {
+  font: 600 12px/1.4 var(--mono);
+  color: #50675e;
+}
+.offline {
+  margin-right: 16px;
+}
+.offline:before,
+#state:before {
+  content: '';
+  display: inline-block;
+  border-radius: 50%;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  background: #249566;
+}
+.intro,
+#practice {
+  justify-content: space-between;
+}
+.intro {
+  margin: 24px 0 19px;
+  flex-wrap: wrap;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(26px, 3vw, 35px);
+  letter-spacing: -1.4px;
+  line-height: 1.24;
+}
+h2 {
+  font-size: 20px;
+  letter-spacing: -0.6px;
+  line-height: 1.3;
+}
+p {
+  color: #496059;
+  margin-top: 6px;
+}
+.vehicle,
+.panel,
+#practice {
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: white;
+  overflow: hidden;
+}
+.scene {
+  display: flex;
+  align-items: center;
+  position: relative;
+  background: linear-gradient(115deg, #0b2928, #15483f 72%, #29615a);
+  color: #c8e5da;
+  min-height: 230px;
+  isolation: isolate;
+}
+.truck {
+  width: 60%;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  mask-image: linear-gradient(to right, transparent, #000 10%);
+  z-index: -1;
+}
+.gauges {
+  padding: 24px 32px;
+  width: 42%;
+  font: 500 15px var(--mono);
+}
+.gauges .label {
+  color: #c5ded5;
+  letter-spacing: 1px;
+  justify-content: space-between;
+}
+#state {
+  color: #b5f39f;
+}
+#state:before {
+  background: currentColor;
+}
+.big {
+  margin-top: 6px;
+}
+.big strong {
+  font: 650 64px/1.15 system-ui;
+  letter-spacing: -3px;
+  color: white;
+  font-variant-numeric: tabular-nums;
+}
+#meter {
+  margin: 10px 0 16px;
+  height: 10px;
+  background: linear-gradient(to right, #abf499 var(--percent), #38625e var(--percent));
+  mask-image: repeating-linear-gradient(90deg, black 0 6px, transparent 6px 9px);
+}
+.readings {
+  gap: 24px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.readings b {
+  font: 600 23px system-ui;
+  color: white;
+}
+#health {
+  font-size: 12px;
+  background: #295548;
+  color: #c9fac7;
+  padding: 5px 9px;
+  border-radius: 6px;
+}
+#health.warn {
+  background: #783d29;
+  color: #ffe2ba;
+}
+.sliders {
+  padding: 18px 26px;
+  gap: 32px;
+}
+.sliders label {
+  flex: 1;
+  font-weight: 600;
+  font-size: 14px;
+}
+output {
+  float: right;
+  font: 600 14px/1.6 var(--mono);
+  color: var(--green);
+}
+input[type='range'] {
+  width: 100%;
+  margin: 9px 0 0;
+  accent-color: var(--green);
+  display: block;
+  cursor: pointer;
+}
+#hot {
+  color: #923f19;
+  background: #fff6eb;
+  border-color: #edcaa8;
+}
+nav {
+  margin: 23px 0 15px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+nav button {
+  background: transparent;
+  border-color: transparent;
+  padding: 9px 19px;
+}
+.work {
+  display: grid;
+  grid-template-columns: 1fr 1.14fr;
+  gap: 16px;
+}
+.panel {
+  padding: 22px 24px;
+}
+#choices {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 14px 0;
+}
+#choices:empty {
+  margin: 0;
+}
+#choices input,
+#choices select {
+  margin: 4px 4px 0;
+  font-family: var(--mono);
+  max-width: 100%;
+}
+#frames {
+  display: grid;
+  gap: 5px;
+  margin-top: 16px;
+}
+#frames button {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) 1.55fr auto;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 7px;
+  font-weight: 500;
+}
+#frames button[aria-pressed='true'],
+#choices button[aria-pressed='true'],
+#answers button[aria-pressed='true'] {
+  background: #e9f7e9;
+  border-color: #4c9271;
+  color: #105639;
+}
+#frames code,
+#frames strong {
+  font: 600 14px var(--mono);
+}
+#frames strong {
+  text-align: right;
+}
+.label {
+  letter-spacing: 0.9px;
+  color: var(--green);
+}
+.inspector h2 {
+  margin: 8px 0 16px;
+  font-size: 24px;
+}
+#bytes {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 15px;
+}
+.byte {
+  text-align: center;
+  border: 1px solid #e2e8e4;
+  background: #f4f6f4;
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+  border-radius: 8px;
+  font: 600 clamp(15px, 1.6vw, 21px) var(--mono);
+}
+.byte small {
+  display: block;
+  font-size: 11px;
+  margin-bottom: 5px;
+  font-weight: 500;
+}
+.byte.active {
+  color: #0e4e37;
+  background: #ccf5bc;
+  border-color: #7ec381;
+}
+#math {
+  padding: 11px 13px;
+  border-radius: 8px;
+  background: #173936;
+  color: #d5f7ce;
+  font: 500 15px/1.55 var(--mono);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+#explain {
+  margin-top: 13px;
+}
+#practice {
+  margin-top: 16px;
+  background: #fbfdf8;
+  padding: 20px 24px;
+  flex-wrap: wrap;
+}
+#practice h2 {
+  font-size: 17px;
+  margin-top: 6px;
+}
+#feedback {
+  color: var(--green);
+  font-size: 14px;
+  margin-top: 4px;
+}
+#notice {
+  color: var(--green);
+  font-weight: 600;
+}
+footer {
+  padding: 16px 0 28px;
+  font-weight: 400;
+}
+label {
+  font-size: 14px;
+}
+@media (max-width: 950px) {
+  .sliders {
+    gap: 18px;
+    flex-wrap: wrap;
+  }
+  .sliders label {
+    min-width: 185px;
+  }
+  .work {
+    grid-template-columns: 1fr;
+  }
+  .truck {
+    width: 55%;
+  }
+  .gauges {
+    width: 46%;
+    padding: 22px;
+  }
+  .readings {
+    gap: 12px;
+  }
+  .scene {
+    min-height: 200px;
+  }
+  .big strong {
+    font-size: 54px;
+  }
+}
+@media (max-width: 720px) {
+  .wrap {
+    padding: 0 14px;
+  }
+  .offline {
+    display: none;
+  }
+  .scene {
+    display: block;
+  }
+  .truck {
+    position: relative;
+    display: block;
+    width: 100%;
+    margin-top: -16px;
+    mask-image: none;
+  }
+  .gauges {
+    padding: 16px 18px;
+    width: 100%;
+  }
+  .sliders {
+    padding: 14px 18px;
+    gap: 14px;
+  }
+  .sliders label {
+    min-width: 100%;
+  }
+  #hot {
+    width: 100%;
+  }
+  .intro {
+    margin: 16px 0;
+  }
+  .big strong {
+    font-size: 44px;
+  }
+  .panel,
+  #practice {
+    padding: 16px;
+  }
+  .intro p {
+    font-size: 14px;
+  }
+  #protocols {
+    margin: 14px 0;
+  }
+  nav button {
+    padding: 8px 9px;
+    font-size: 13px;
+  }
+  .byte small {
+    font-size: 10px;
+  }
+  #bytes {
+    gap: 3px;
+  }
+  #frames button {
+    font-size: 13px;
+    gap: 5px;
+    grid-template-columns: 80px 1fr auto;
+    padding: 9px 6px;
+  }
+  #frames strong,
+  #frames code {
+    font-size: 12px;
+  }
+  .buttons {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .bar button {
+    font-size: 13px;
+    padding: 8px 9px;
+  }
+  .brand {
+    font-size: 18px;
+  }
+  .brand svg {
+    width: 29px;
+    margin-right: 6px;
+  }
+}
+
+#play:before {
+  content: '';
+  border-left: 10px solid white;
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+}
+#play.running:before {
+  border: 0;
+  border-inline: 3px solid white;
+  width: 4px;
+  height: 12px;
+}
+
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand">
+          <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+            <rect width="34" height="34" rx="9" fill="#123b36" />
+            <path d="M8 10h18M8 17h10M8 24h18" stroke="#a8f29c" stroke-width="3.6" />
+            <circle cx="24" cy="17" r="2.3" fill="#fff" /></svg
+          >Embedded<span>32</span>
+        </div>
+        <div class="offline">Local simulation</div>
+        <button id="save">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            aria-hidden="true"
+          >
+            <path d="M10 2v11m-5-5 5 5 5-5M3 13v4h14v-4" /></svg
+          >Export J1939
+        </button>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="intro">
+        <div>
+          <h1>Vehicle network lab</h1>
+          <p>Change a reading, pick a message and see what each byte means.</p>
+        </div>
+        <div class="buttons">
+          <button id="reset">Reset</button><button id="play" class="solid">Run drive</button>
+        </div>
+      </div>
+      <section class="vehicle" aria-label="Simulated truck">
+        <div class="scene">
+          <div class="gauges">
+            <div class="label"><span id="state">MANUAL</span> <span id="elapsed">00.0 s</span></div>
+            <div class="big"><strong id="rpmDisplay">1,500</strong> rpm</div>
+            <div id="meter"></div>
+            <div class="readings">
+              <div><b id="speedDisplay">72</b> km/h</div>
+              <div><b id="tempDisplay">90</b> °C</div>
+              <span id="health">Normal</span>
+            </div>
+          </div>
+          <svg class="truck" viewBox="0 0 680 245" aria-hidden="true">
+            <defs>
+              <linearGradient id="box" x2="0" y2="1">
+                <stop stop-color="#f7fcf2" />
+                <stop offset="1" stop-color="#91afa7" />
+              </linearGradient>
+              <linearGradient id="cab" x2=".2" y2="1">
+                <stop stop-color="#d1ffa7" />
+                <stop offset=".7" stop-color="#83dba0" />
+                <stop offset="1" stop-color="#399580" />
+              </linearGradient>
+              <pattern width="8" height="8" patternUnits="userSpaceOnUse" id="ribs">
+                <path d="M0 0V8" stroke="#183934" opacity=".22" />
+              </pattern>
+              <g id="wheel">
+                <circle r="23" fill="#101e23" stroke="#698781" stroke-width="2" />
+                <circle r="15" stroke="#354846" fill="url(#box)" stroke-width="3" />
+                <circle
+                  r="9"
+                  stroke="#304a48"
+                  stroke-width="4"
+                  stroke-dasharray="3 4"
+                  fill="none"
+                />
+                <circle r="5" fill="#273e40" />
+              </g>
+              <pattern width="38" height="38" patternUnits="userSpaceOnUse" id="grid">
+                <path d="M0 38V0H38" stroke="#aefad4" opacity=".15" fill="none" />
+              </pattern>
+            </defs>
+            <path d="M0 0H680V245H0Z" fill="url(#grid)" />
+            <circle cx="555" cy="92" r="65" fill="#edcf86" />
+            <path
+              d="M0 148 110 99 140 102 211 42 234 53 265 36 387 93 427 70 453 78 489 57 519 77 557 69 587 84 653 44 680 72V200H0Z"
+              fill="#38736a"
+            />
+            <path
+              d="M0 161 131 127 260 150 336 86 423 137 482 95 549 116 612 78 633 86 680 56V210H0Z"
+              fill="#25534f"
+            />
+            <path d="M0 175 209 152 340 162 502 130 540 144 680 100V217H0Z" fill="#133b38" />
+            <path d="M0 201H680M0 221H680" stroke="#5c8980" stroke-width="1" />
+            <path
+              id="road"
+              d="M0 213H680"
+              stroke="#c1e3c2"
+              stroke-opacity=".62"
+              stroke-width="3"
+              stroke-dasharray="38 38"
+            />
+            <ellipse cx="324" cy="200" rx="259" ry="6" fill="#0b211f" />
+            <path d="M105 143H527V179H105Z" fill="#0a2023" />
+            <rect
+              x="62"
+              y="52"
+              width="366"
+              height="101"
+              rx="3"
+              fill="url(#box)"
+              stroke="#edf8ef"
+              stroke-width="2"
+            />
+            <path d="M66 56H425V148H66Z" fill="url(#ribs)" />
+            <path d="M62 141H428M64 65V152" stroke="#61857e" stroke-width="3" />
+            <path d="M74 149H420" stroke="#efae69" stroke-width="3" stroke-dasharray="16 28" />
+            <rect
+              x="187"
+              y="158"
+              width="117"
+              height="23"
+              rx="3"
+              fill="#96aeac"
+              stroke="#213d3a"
+              stroke-width="3"
+            />
+            <path d="M222 158V181M274 158V181" stroke="#274542" stroke-width="3" />
+            <path
+              d="M444 155V60Q486 59 508 88L532 128L564 136Q573 138 573 153V174H558Q545 133 515 162L510 174H445Z"
+              fill="url(#cab)"
+              stroke="#dcffca"
+              stroke-width="1.5"
+            />
+            <path d="M451 91H502L521 126H451Z" fill="#143336" stroke="#7cb398" stroke-width="2" />
+            <path d="M488 93H502L519 124H488Z" fill="#477c76" />
+            <path d="M480 91V155M451 91V150H480" stroke="#458978" stroke-width="2" fill="none" />
+            <path d="M459 133H469M527 140H555M527 145H555" stroke="#20403e" stroke-width="3" />
+            <rect x="444" y="158" width="59" height="22" rx="4" fill="url(#box)" />
+            <path d="M445 164H500M445 173H500" stroke="#607c79" stroke-width="2" />
+            <path d="M562 167H581V179H562Z" fill="#b4c8c4" />
+            <path d="M565 151H574V160H565Z" fill="#ffeaad" />
+            <use href="#wheel" x="109" y="178" />
+            <use href="#wheel" x="159" y="178" />
+            <use href="#wheel" x="356" y="178" />
+            <use href="#wheel" x="406" y="178" />
+            <use href="#wheel" x="535" y="178" />
+            <g fill="#20463e">
+              <path d="M167 84h31v6h-31zm0 12h18v6h-18zm0 12h31v6h-31z" />
+              <circle cx="194" cy="99" r="3.5" />
+              <text
+                x="207"
+                y="108"
+                font-size="25"
+                font-weight="800"
+                font-family="Arial,sans-serif"
+                letter-spacing="-1"
+              >
+                Embedded32
+              </text>
+            </g>
+          </svg>
+        </div>
+        <div class="sliders">
+          <label
+            >Engine speed <output id="r" for="rpm"></output
+            ><input id="rpm" type="range" min="0" max="3500" step="25" value="1500"
+          /></label>
+          <label
+            >Road speed <output id="s" for="speed"></output
+            ><input id="speed" type="range" min="0" max="140" value="72"
+          /></label>
+          <label
+            >Coolant <output id="c" for="coolant"></output
+            ><input id="coolant" type="range" min="-40" max="130" value="90"
+          /></label>
+          <button id="hot">Simulate overheat</button>
+        </div>
+      </section>
+      <nav id="protocols" aria-label="Choose a protocol"></nav>
+      <div class="work">
+        <section class="panel">
+          <h2 id="lesson"></h2>
+          <p id="guide"></p>
+          <div id="choices"></div>
+          <div id="frames"></div>
+        </section>
+        <section class="panel inspector">
+          <div class="label" id="topic"></div>
+          <h2 id="result"></h2>
+          <div id="bytes"></div>
+          <div id="math"></div>
+          <p id="explain"></p>
+        </section>
+      </div>
+      <section id="practice">
+        <div>
+          <div class="label" id="score"></div>
+          <h2 id="question"></h2>
+          <div id="feedback" role="status"></div>
+        </div>
+        <div id="answers" class="buttons"></div>
+      </section>
+      <p role="status" id="notice"></p>
+      <footer>
+        Embedded32 · MIT licensed · Synthetic examples only. This lab never connects to a vehicle.
+        The three readings can be varied independently.
+      </footer>
+    </main>
+    <script>
+      (function() {
+  "use strict";
+  function buildJ1939Id({
+    priority = 3,
+    pgn,
+    sa = 128,
+    da = 255
+  }) {
+    const pages = pgn >> 16 & 3;
+    const pf = pgn >> 8 & 255;
+    let ps = da;
+    if (pf >= 240) {
+      ps = pgn & 255;
+    }
+    const id = (priority & 7) << 26 | pages << 24 | (pf & 255) << 16 | (ps & 255) << 8 | sa & 255;
+    return id >>> 0;
+  }
+  function scaled(value, factor, max, field) {
+    if (!Number.isFinite(value) || value < 0 || value * factor > max) {
+      throw new RangeError(`Out of range: ${field}`);
+    }
+    return Math.round(value * factor);
+  }
+  function encodeEEC1(rpm, torquePercent) {
+    const raw = scaled(rpm, 8, 64255, "rpm");
+    const torque = torquePercent === void 0 ? 255 : scaled(torquePercent + 125, 1, 250, "torque");
+    return [255, 255, torque, raw & 255, raw >> 8, 255, 255, 255];
+  }
+  function encodeET1(celsius) {
+    return [scaled(celsius + 40, 1, 250, "coolant"), 255, 255, 255, 255, 255, 255, 255];
+  }
+  function encodeCCVS1(kmh) {
+    const raw = scaled(kmh, 256, 64255, "wheel speed");
+    return [255, raw & 255, raw >> 8, 255, 255, 255, 255, 255];
+  }
+  function encodeDM1(spn, fmi, count = 1) {
+    for (const [value, max] of [
+      [spn, 524287],
+      [fmi, 31],
+      [count, 127]
+    ]) {
+      if (!Number.isInteger(value) || value < 0 || value > max)
+        throw new RangeError("Invalid DTC field");
+    }
+    return [4, 255, spn & 255, spn >> 8 & 255, spn >> 11 & 224 | fmi, count, 255, 255];
+  }
+  function integer(n, min, max, label) {
+    if (!Number.isInteger(n) || n < min || n > max)
+      throw new RangeError(`${label} must be an integer from ${min} to ${max}`);
+  }
+  function readings({ rpm, speed, coolant }) {
+    integer(rpm, 0, 8e3, "Engine speed");
+    integer(speed, 0, 250, "Vehicle speed");
+    integer(coolant, -40, 210, "Coolant temperature");
+  }
+  function standard(id, data) {
+    return { id, extended: false, data: [...data, ...Array(8 - data.length).fill(0)] };
+  }
+  function j1939Sample(sample) {
+    readings(sample);
+    const packet = (pgn, data, priority = 6) => ({
+      id: buildJ1939Id({ priority, pgn, sa: 0 }),
+      extended: true,
+      data
+    });
+    return [
+      packet(61444, encodeEEC1(sample.rpm), 3),
+      packet(65265, encodeCCVS1(sample.speed)),
+      packet(65262, encodeET1(sample.coolant)),
+      packet(65226, sample.coolant >= 105 ? encodeDM1(110, 16) : [0, 255, 0, 0, 0, 0, 255, 255])
+    ];
+  }
+  function obdExchange(sample, pid2) {
+    readings(sample);
+    const raw = sample.rpm * 4;
+    const payload = pid2 === 12 ? [raw >> 8, raw & 255] : pid2 === 13 ? [sample.speed] : pid2 === 5 ? [sample.coolant + 40] : null;
+    if (!payload)
+      throw new RangeError("Choose PID 0C, 0D or 05");
+    return [
+      standard(2015, [2, 1, pid2]),
+      standard(2024, [payload.length + 2, 65, pid2, ...payload])
+    ];
+  }
+  function decodeObdReply(frame) {
+    const { data: d, id, extended } = frame;
+    if (extended || !Number.isInteger(id) || id < 2024 || id > 2031 || d.length > 8 || d.length < 4 || Array.from(d).some((b) => !Number.isInteger(b) || b < 0 || b > 255) || d[1] !== 65 || d.length <= d[0])
+      return null;
+    if (d[2] === 12 && d[0] === 4)
+      return { pid: 12, value: (d[3] * 256 + d[4]) / 4, unit: "rpm" };
+    if (d[2] === 13 && d[0] === 3)
+      return { pid: 13, value: d[3], unit: "km/h" };
+    if (d[2] === 5 && d[0] === 3)
+      return { pid: 5, value: d[3] - 40, unit: "°C" };
+    return null;
+  }
+  function arbitrateCan(a, b) {
+    integer(a, 0, 2047, "ID A");
+    integer(b, 0, 2047, "ID B");
+    const diff = a ^ b;
+    return diff === 0 ? { winner: null, decidingBit: null } : { winner: Math.min(a, b), decidingBit: 31 - Math.clz32(diff) };
+  }
+  function linFrame(id, data, enhanced = true) {
+    integer(id, 0, 59, "LIN unconditional ID");
+    integer(data.length, 1, 8, "LIN size");
+    const bit = (n) => id >> n & 1;
+    const p0 = bit(0) ^ bit(1) ^ bit(2) ^ bit(4);
+    const p1 = 1 ^ bit(1) ^ bit(3) ^ bit(4) ^ bit(5);
+    const pid2 = id | p0 << 6 | p1 << 7;
+    let sum = enhanced ? pid2 : 0;
+    for (const byte of data) {
+      integer(byte, 0, 255, "LIN data byte");
+      sum += byte;
+      if (sum >= 256)
+        sum -= 255;
+    }
+    return { id, pid: pid2, p0, p1, data: [...data], checksum: 255 - sum };
+  }
+  function vinExchange(vin = "TEST1234567890123") {
+    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin))
+      throw new RangeError("Use 17 VIN characters (uppercase letters except I, O, Q and digits)");
+    const payload = [98, 241, 144, ...Array.from(vin, (c) => c.charCodeAt(0))];
+    return [
+      standard(2016, [3, 34, 241, 144]),
+      standard(2024, [16, payload.length, ...payload.slice(0, 6)]),
+      standard(2016, [48, 0, 0]),
+      standard(2024, [33, ...payload.slice(6, 13)]),
+      standard(2024, [34, ...payload.slice(13)])
+    ];
+  }
+  const el = (id) => document.getElementById(id);
+  const input = (id) => el(id);
+  const text = (id, value) => {
+    const node = el(id);
+    if (node.textContent !== String(value))
+      node.textContent = String(value);
+  };
+  const hex = (n, len = 2) => n.toString(16).toUpperCase().padStart(len, "0");
+  const binary = (n) => n.toString(2).padStart(11, "0");
+  function button(parent, label, action) {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.onclick = action;
+    el(parent).append(b);
+    return b;
+  }
+  const titles = ["J1939", "CAN arbitration", "OBD-II", "UDS / ISO-TP", "LIN"];
+  const lessons = [
+    [
+      "Truck broadcasts",
+      "An electronic control unit (ECU) broadcasts readings using a 29-bit CAN ID. Pick a message to decode its highlighted bytes."
+    ],
+    [
+      "Which message goes first?",
+      "Two nodes start sending 11-bit CAN data frames together. Change either identifier to see where one node loses arbitration."
+    ],
+    [
+      "Ask for a reading",
+      "Unlike a periodic broadcast, this exchange starts with a scan tool request. Pick a parameter ID (PID) to see both messages."
+    ],
+    [
+      "Read a virtual VIN",
+      "A vehicle identification number needs more than one Classical CAN frame. Follow the five messages in order."
+    ],
+    [
+      "Cabin fan on a LIN bus",
+      "A controller schedules a response from a cabin fan. Change its setting and compare the two checksum methods."
+    ]
+  ];
+  const questions = [
+    [
+      "Which J1939 signal reports engine speed?",
+      ["SPN 110", "SPN 190", "SPN 84"],
+      1,
+      "SPN 190 is crankshaft speed. SPN 110 is coolant and SPN 84 is wheel-based speed."
+    ],
+    [
+      "Which 11-bit ID wins if both start together?",
+      ["0x320", "0x120", "Both"],
+      1,
+      "A dominant zero beats a recessive one at the first different bit."
+    ],
+    [
+      "What RPM do OBD-II data bytes 17 70 represent?",
+      ["600", "6,000", "1,500"],
+      2,
+      "Hex 1770 equals 6,000. Divide by four to get 1,500 rpm."
+    ],
+    [
+      "What follows the first frame in this VIN exchange?",
+      ["Flow control", "Another request", "VIN complete"],
+      0,
+      "The receiver grants permission to continue with a flow control frame."
+    ],
+    [
+      "What does the enhanced checksum also cover?",
+      ["Break", "Protected ID", "Sync byte"],
+      1,
+      "The enhanced method includes the protected identifier before the data."
+    ]
+  ];
+  let mode = 0, selected = 0, pid = 12, seconds = 0;
+  let timer;
+  const completed = /* @__PURE__ */ new Set();
+  const values = () => ({
+    rpm: +input("rpm").value,
+    speed: +input("speed").value,
+    coolant: +input("coolant").value
+  });
+  const address = (f) => hex(f.id, f.extended ? 8 : 3);
+  function truckRows(v) {
+    const [rpm, speed, temp, dm] = j1939Sample(v);
+    const fault = dm.data[2] !== 0;
+    const row = (frame, label, value, marks, result, math, explain, spn) => ({
+      id: address(frame),
+      label,
+      value,
+      bytes: frame.data,
+      marks,
+      result,
+      math,
+      explain,
+      topic: `PGN ${frame.id >> 8 & 65535} · ${spn} · SOURCE 00`
+    });
+    return [
+      row(
+        rpm,
+        "EEC1 · Engine",
+        v.rpm + " rpm",
+        [3, 4],
+        "Engine speed",
+        `(${rpm.data[3]} + ${rpm.data[4]} × 256) × 0.125 = ${v.rpm} rpm`,
+        `Bytes 4 and 5 store the low byte first. Read ${hex(rpm.data[3])} ${hex(rpm.data[4])} as 0x${hex(v.rpm * 8, 4)}. Each count adds 0.125 rpm. Compare this reading with PID 0C in OBD-II.`,
+        "SPN 190"
+      ),
+      row(
+        speed,
+        "CCVS1 · Road",
+        v.speed + " km/h",
+        [1, 2],
+        "Wheel-based speed",
+        `(${speed.data[1]} + ${speed.data[2]} × 256) ÷ 256 = ${v.speed} km/h`,
+        "The first highlighted byte holds fractions of a km/h. This slider uses whole numbers, so that byte stays at zero.",
+        "SPN 84"
+      ),
+      row(
+        temp,
+        "ET1 · Coolant",
+        v.coolant + " °C",
+        [0],
+        "Coolant temperature",
+        `${temp.data[0]} − 40 = ${v.coolant} °C`,
+        "The offset lets one unsigned byte represent temperatures below zero. Try 105 °C, then inspect the DM1 message.",
+        "SPN 110"
+      ),
+      row(
+        dm,
+        "DM1 · Faults",
+        fault ? "1 active" : "Clear",
+        [0, 2, 3, 4, 5],
+        fault ? "High coolant temperature" : "No active codes",
+        fault ? "SPN 110  ·  FMI 16  ·  Count 1" : "00 00 00 00  →  no active DTC",
+        fault ? "Byte 1 turns on the amber lamp. Bytes 3 to 6 describe a trouble code. FMI 16 means moderately above normal. This lab uses 105 °C as its example threshold." : "Raise coolant to 105 °C to trigger a simulated diagnostic trouble code (DTC). The first two bytes describe lamps. The last two FF bytes are padding.",
+        fault ? "SPN 110" : "DM1"
+      )
+    ];
+  }
+  function obdRows(v) {
+    const [q, a] = obdExchange(v, pid);
+    const reply = decodeObdReply(a);
+    const title = pid === 12 ? "Engine speed" : pid === 13 ? "Vehicle speed" : "Coolant temperature";
+    const value = reply.value + " " + reply.unit;
+    const formula = pid === 12 ? `(${a.data[3]} × 256 + ${a.data[4]}) ÷ 4` : pid === 5 ? `${a.data[3]} − 40` : String(a.data[3]);
+    return [
+      {
+        id: address(q),
+        label: "Scan tool",
+        value: "Request",
+        bytes: q.data,
+        marks: [1, 2],
+        topic: "FUNCTIONAL REQUEST · 11-BIT CAN",
+        result: "Request " + title.toLowerCase(),
+        math: `02 = 2 bytes   01 = current data   ${hex(pid)} = PID`,
+        explain: "The first byte counts the service and PID. Trailing zeros pad the single frame. Select the reply below the request."
+      },
+      {
+        id: address(a),
+        label: "Engine ECU",
+        value,
+        bytes: a.data,
+        marks: pid === 12 ? [3, 4] : [3],
+        topic: `SERVICE 41 · PID ${hex(pid)} · 11-BIT CAN`,
+        result: title,
+        math: `${formula} = ${value}`,
+        explain: pid === 12 ? "Here the high byte comes first. Compare this reply with J1939 EEC1 at the same engine speed. The scale and byte order both change." : "41 is the positive response to service 01. The next byte echoes the PID, followed by the requested reading."
+      }
+    ];
+  }
+  function canRows() {
+    const a = +input("nodeA").value, b = +input("nodeB").value;
+    const { winner, decidingBit } = arbitrateCan(a, b);
+    return [a, b].map((id, i) => ({
+      id: hex(id, 3),
+      label: "Node " + (i ? "B" : "A"),
+      value: winner === null ? "Tie" : winner === id ? "Wins" : "Waits",
+      bytes: Array.from(binary(id), Number),
+      marks: decidingBit === null ? [] : [10 - decidingBit],
+      result: winner === null ? "Equal identifiers" : `0x${hex(winner, 3)} wins arbitration`,
+      topic: "STANDARD CAN · IDENTIFIER BITS",
+      math: `A  ${binary(a)}  (${a})
+B  ${binary(b)}  (${b})`,
+      explain: decidingBit === null ? "Identical identifiers do not decide arbitration. Differing data later in the frame can cause an error." : `Bit ${decidingBit} is the first mismatch, reading from bit 10 down to 0. A zero dominates a one. The losing node stops and retries when the bus is idle.`
+    }));
+  }
+  function vinRows() {
+    const vin = "TEST1234567890123";
+    const details = [
+      [
+        "Request",
+        "Read VIN",
+        [1, 2, 3],
+        "22 F1 90",
+        "Service 22 reads a data identifier. F190 selects the simulated VIN."
+      ],
+      [
+        "First frame",
+        "20 bytes",
+        [0, 1, 2, 3, 4],
+        "0x014 = 20 bytes",
+        "The 20 bytes are the service response 62, identifier F190 and 17 VIN characters. Only three characters fit in this first frame."
+      ],
+      [
+        "Flow control",
+        "Continue",
+        [0, 1, 2],
+        "30 00 00",
+        "The tester allows the ECU to continue without another block limit or extra separation delay."
+      ],
+      [
+        "Consecutive 1",
+        "7 bytes",
+        [0],
+        "21 → sequence 1",
+        "Seven more VIN characters arrive. The first nibble 2 marks a consecutive frame."
+      ],
+      [
+        "Consecutive 2",
+        "7 bytes",
+        [0],
+        "22 → sequence 2",
+        "The last seven characters complete the 17-character sample. The VIN is synthetic."
+      ]
+    ];
+    return vinExchange(vin).map((frame, i) => {
+      const [label, value, marks, math, explain] = details[i];
+      const count = [0, 3, 3, 10, 17][i];
+      return {
+        id: address(frame),
+        label,
+        value,
+        marks,
+        bytes: frame.data,
+        result: label,
+        topic: `MESSAGE ${i + 1} / 5 · ${frame.id === 2016 ? "TESTER" : "ECU"}`,
+        math: math + "\nVIN  " + vin.slice(0, count) + "·".repeat(17 - count),
+        explain
+      };
+    });
+  }
+  function linRows() {
+    const fan = +input("fan").value;
+    const enhanced = input("enhanced").checked;
+    const f = linFrame(18, [fan, fan ? 1 : 0], enhanced);
+    const sum = (enhanced ? f.pid : 0) + fan + f.data[1];
+    return [
+      {
+        id: "PID " + hex(f.pid),
+        label: "Fan command",
+        value: fan + "%",
+        marks: [1, 4],
+        bytes: [85, f.pid, ...f.data, f.checksum],
+        result: enhanced ? "Enhanced checksum" : "Classic checksum",
+        topic: "SYNC · PID · DATA × 2 · CHECKSUM",
+        math: `ID 12 → P0 ${f.p0}, P1 ${f.p1} → PID ${hex(f.pid)}
+255 − ${sum > 255 ? sum - 255 : sum} = ${f.checksum} (0x${hex(f.checksum)})`,
+        explain: `After the break, 55 synchronizes nodes. This lab defines two data bytes for fan percentage and enable. Add ${enhanced ? "the protected ID and " : ""}both data bytes and subtract 255 on carry. Invert that sum for the checksum.`
+      }
+    ];
+  }
+  function render() {
+    const v = values();
+    text("rpmDisplay", v.rpm.toLocaleString("en-US"));
+    text("speedDisplay", v.speed);
+    text("tempDisplay", v.coolant);
+    text("r", v.rpm + " rpm");
+    text("s", v.speed + " km/h");
+    text("c", v.coolant + " °C");
+    text("health", v.coolant >= 105 ? "Fault" : "Normal");
+    el("health").classList.toggle("warn", v.coolant >= 105);
+    text("hot", v.coolant >= 105 ? "Clear overheat" : "Simulate overheat");
+    text("elapsed", seconds.toFixed(1) + " s");
+    el("meter").style.setProperty("--percent", v.rpm / 35 + "%");
+    el("road").setAttribute("stroke-dashoffset", String(-seconds * 90));
+    const rows = mode === 0 ? truckRows(v) : mode === 1 ? canRows() : mode === 2 ? obdRows(v) : mode === 3 ? vinRows() : linRows();
+    if (el("frames").children.length !== rows.length) {
+      el("frames").replaceChildren();
+      rows.forEach((_, i) => {
+        const b = button("frames", "", () => {
+          selected = i;
+          render();
+        });
+        for (const tag of ["code", "span", "strong"])
+          b.append(document.createElement(tag));
+      });
+    }
+    rows.forEach(({ id, label, value }, i) => {
+      const b = el("frames").children[i];
+      b.setAttribute("aria-pressed", String(i === selected));
+      [id, label, value].forEach((s, k) => {
+        if (b.children[k].textContent !== s)
+          b.children[k].textContent = s;
+      });
+    });
+    const line = rows[selected];
+    text("topic", line.topic);
+    text("result", line.result);
+    text("math", line.math);
+    text("explain", line.explain);
+    el("bytes").replaceChildren(
+      ...line.bytes.map((byte, i) => {
+        const b = document.createElement("div");
+        b.className = "byte" + (line.marks.includes(i) ? " active" : "");
+        const idx = document.createElement("small");
+        idx.textContent = mode === 1 ? "b" + (10 - i) : String(i + 1);
+        b.append(idx, mode === 1 ? String(byte) : hex(byte));
+        b.title = "Decimal " + byte;
+        return b;
+      })
+    );
+  }
+  function choose(n) {
+    mode = n;
+    selected = n === 2 ? 1 : 0;
+    Array.from(el("protocols").children).forEach(
+      (b, i) => b.setAttribute("aria-pressed", String(i === n))
+    );
+    text("lesson", lessons[n][0]);
+    text("guide", lessons[n][1]);
+    el("choices").replaceChildren();
+    el("frames").replaceChildren();
+    if (mode === 1) {
+      el("choices").innerHTML = '<label>Node A (dec)<input type="range" id="nodeA" min="0" max="2047" value="288"></label><label>Node B (dec)<input type="range" id="nodeB" min="0" max="2047" value="304"></label>';
+    } else if (mode === 2) {
+      for (const [id, label] of [
+        [12, "0C · RPM"],
+        [13, "0D · Speed"],
+        [5, "05 · Coolant"]
+      ]) {
+        const b = button("choices", label, () => {
+          pid = id;
+          selected = 1;
+          for (const other of el("choices").children)
+            other.setAttribute("aria-pressed", String(other === b));
+          render();
+        });
+        b.setAttribute("aria-pressed", String(id === pid));
+      }
+    } else if (mode === 4) {
+      el("choices").innerHTML = '<label>Fan level<input type="range" id="fan" min="0" max="100" value="40"></label><label><input type="checkbox" id="enhanced" checked> Enhanced</label>';
+    }
+    const [q, opts, correct, why] = questions[n];
+    const score = () => text("score", `QUICK CHECK   /   ${completed.size} OF 5 SOLVED`);
+    text("question", q);
+    score();
+    text("feedback", completed.has(n) ? why : "");
+    el("answers").replaceChildren();
+    opts.forEach((value, index) => {
+      const answer = button("answers", value, () => {
+        const ok = index === correct;
+        if (ok)
+          completed.add(n);
+        text("feedback", ok ? "Correct. " + why : "Try again. Check the worked example above.");
+        for (const b of el("answers").children)
+          b.setAttribute("aria-pressed", String(ok && answer === b));
+        score();
+      });
+    });
+    render();
+  }
+  titles.forEach((t, i) => button("protocols", t, () => choose(i)));
+  el("choices").oninput = render;
+  const trace = [];
+  function record() {
+    const ms = trace.length ? trace[trace.length - 1].timestampMs + 247 : 0;
+    j1939Sample(values()).forEach(
+      (f, i) => trace.push({ timestampMs: ms + i, id: address(f), extended: f.extended, data: f.data })
+    );
+    if (trace.length > 4800)
+      trace.splice(0, 4);
+  }
+  let resume = false;
+  function pause(keepPosition = false) {
+    resume = keepPosition;
+    clearInterval(timer);
+    timer = void 0;
+    el("play").classList.remove("running");
+    text("play", resume ? "Resume" : "Run drive");
+    text("state", resume ? "PAUSED" : "MANUAL");
+  }
+  function set(r, s, c) {
+    input("rpm").value = String(r);
+    input("speed").value = String(s);
+    input("coolant").value = String(c);
+    record();
+    render();
+  }
+  for (const id of ["rpm", "speed", "coolant"])
+    input(id).oninput = () => {
+      pause();
+      record();
+      render();
+    };
+  el("reset").onclick = () => {
+    pause();
+    seconds = 0;
+    trace.length = 0;
+    pid = 12;
+    set(1500, 72, 90);
+    choose(0);
+    text("notice", "");
+  };
+  el("play").onclick = () => {
+    if (timer !== void 0) {
+      pause(true);
+      return;
+    }
+    if (!resume) {
+      seconds = 0;
+      trace.length = 0;
+      set(750, 0, 78);
+    }
+    resume = false;
+    el("play").classList.add("running");
+    text("play", "Pause");
+    text("state", "DRIVING");
+    timer = window.setInterval(() => {
+      seconds += 0.25;
+      const load = Math.min(1, seconds / 7, Math.max(0, (20 - seconds) / 6));
+      set(
+        Math.round((750 + load * 1500) / 25) * 25,
+        Math.round(load * 90),
+        Math.round(78 + seconds * 0.8)
+      );
+      if (seconds >= 20) {
+        pause();
+        text("state", "FINISHED");
+      }
+    }, 250);
+  };
+  el("hot").onclick = () => {
+    pause();
+    const v = values();
+    set(v.rpm, v.speed, v.coolant >= 105 ? 90 : 112);
+    choose(0);
+    selected = 3;
+    render();
+  };
+  el("save").title = "Download J1939 samples in the Embedded32 trace format";
+  el("save").onclick = () => {
+    const frames = trace.map((f) => ({ ...f, timestampMs: f.timestampMs - trace[0].timestampMs }));
+    const data = {
+      format: "embedded32-trace-v1",
+      source: "synthetic",
+      scenario: "vehicle-lab",
+      description: "J1939 snapshots on a synthetic 250 ms timeline",
+      frames
+    };
+    const a = document.createElement("a");
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+    a.href = url;
+    a.download = "Embedded32-J1939.json";
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1e3);
+    text(
+      "notice",
+      `Exported ${frames.length} J1939 frames for the Embedded32 trace player. Only the latest 1,200 snapshots are kept.`
+    );
+  };
+  choose(0);
+  record();
+})();
+
+    </script>
+  </body>
+</html>

@@ -8,10 +8,9 @@ const PGNTable: React.FC = () => {
 
   const filtered = state.messages.filter((msg) => {
     const { pgn, sa, priority } = state.filters;
-    if (pgn && msg.pgn !== `0x${pgn.toString(16).toUpperCase()}`) return false;
-    if (sa && msg.sa !== `0x${sa.toString(16).toUpperCase()}`) return false;
-    if (priority && msg.parameters.priority !== priority) return false;
-
+    if (pgn !== undefined && parseInt(msg.pgn, 16) !== pgn) return false;
+    if (sa !== undefined && parseInt(msg.sa, 16) !== sa) return false;
+    if (priority !== undefined && msg.parameters.priority !== priority) return false;
     if (state.searchQuery) {
       const query = state.searchQuery.toLowerCase();
       const matchesPGN = msg.pgn.toLowerCase().includes(query);
@@ -36,7 +35,8 @@ const PGNTable: React.FC = () => {
     switch (pgn.toUpperCase()) {
       case '0XF004':
         return 'pgn-eec1';
-      case '0XF001':
+      case '0XF000':
+      case '0XF005':
         return 'pgn-etc1';
       case '0XFEF2':
         return 'pgn-fuel';
@@ -51,22 +51,27 @@ const PGNTable: React.FC = () => {
     if (!params.spnValues) return '-';
     return (
       <div className="spn-values">
-        {params.spnValues.engineSpeed && (
+        {params.spnValues.spn != null && (
           <div>
-            Speed: <strong>{params.spnValues.engineSpeed}R</strong>
+            SPN {params.spnValues.spn} · FMI {params.spnValues.fmi}
           </div>
         )}
-        {params.spnValues.coolantTemp && (
+        {params.spnValues.engineSpeed != null && (
           <div>
-            Coolant: <strong>{params.spnValues.coolantTemp}°</strong>
+            Speed: <strong>{params.spnValues.engineSpeed} rpm</strong>
           </div>
         )}
-        {params.spnValues.fuelRate && (
+        {params.spnValues.coolantTemp != null && (
+          <div>
+            Coolant: <strong>{params.spnValues.coolantTemp} °C</strong>
+          </div>
+        )}
+        {params.spnValues.fuelRate != null && (
           <div>
             Fuel: <strong>{params.spnValues.fuelRate}L/h</strong>
           </div>
         )}
-        {params.spnValues.transmissionGear && (
+        {params.spnValues.transmissionGear != null && (
           <div>
             Gear: <strong>{params.spnValues.transmissionGear}</strong>
           </div>
@@ -82,10 +87,10 @@ const PGNTable: React.FC = () => {
   const highlightText = (text: string) => {
     if (!state.searchQuery) return text;
     const query = state.searchQuery;
-    const regex = new RegExp(`(${query})`, 'gi');
-    const parts = text.split(regex);
+    const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const parts = text.split(new RegExp('(' + escaped + ')', 'gi'));
     return parts.map((part, i) =>
-      regex.test(part) ? (
+      i % 2 === 1 ? (
         <mark key={i} style={{ background: '#ffeb3b', padding: '0 2px' }}>
           {part}
         </mark>
@@ -95,7 +100,7 @@ const PGNTable: React.FC = () => {
     );
   };
 
-  const hasActiveFilters = state.filters.pgn || state.filters.sa || state.filters.priority;
+  const hasActiveFilters = Object.values(state.filters).some((v) => v !== undefined);
 
   return (
     <div className="card">
@@ -152,9 +157,10 @@ const PGNTable: React.FC = () => {
           }}
         >
           <strong>Filters:</strong>{' '}
-          {state.filters.pgn && `PGN=0x${state.filters.pgn.toString(16).toUpperCase()} `}
-          {state.filters.sa && `SA=0x${state.filters.sa.toString(16).toUpperCase()} `}
-          {state.filters.priority && `Pri=${state.filters.priority}`}
+          {state.filters.pgn !== undefined &&
+            `PGN=0x${state.filters.pgn.toString(16).toUpperCase()} `}
+          {state.filters.sa !== undefined && `SA=0x${state.filters.sa.toString(16).toUpperCase()} `}
+          {state.filters.priority !== undefined && `Pri=${state.filters.priority}`}
         </div>
       )}
 
@@ -180,11 +186,11 @@ const PGNTable: React.FC = () => {
                     onClick={() => handleRowClick(msg)}
                     style={{ cursor: 'pointer' }}
                   >
-                    <td>{msg.parameters.priority || '-'}</td>
+                    <td>{msg.parameters.priority ?? '-'}</td>
                     <td>{highlightText(msg.pgn)}</td>
                     <td>{msg.parameters.name ? highlightText(msg.parameters.name) : '-'}</td>
                     <td>{highlightText(msg.sa)}</td>
-                    <td>{new Date(msg.timestamp * 1000).toLocaleTimeString()}</td>
+                    <td>{new Date(msg.timestamp).toLocaleTimeString()}</td>
                     <td>{renderSPNValues(msg.parameters)}</td>
                   </tr>
                 ))

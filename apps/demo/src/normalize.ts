@@ -16,7 +16,7 @@ export type NormalizedCanId = {
  * Strip optional 0x/0X prefix and validate hex digits.
  */
 export function stripHexPrefix(id: string): string {
-  return id.replace(/^0x/i, '').trim();
+  return id.trim().replace(/^0x/i, '');
 }
 
 /**
@@ -25,9 +25,9 @@ export function stripHexPrefix(id: string): string {
  */
 export function normalizeCanId(raw: string, extendedHint?: boolean): NormalizedCanId | null {
   const hex = stripHexPrefix(raw);
-  if (!/^[0-9a-fA-F]+$/.test(hex)) return null;
+  if (!/^[0-9a-fA-F]{1,8}$/.test(hex)) return null;
 
-  const numeric = parseInt(hex, 16) >>> 0;
+  const numeric = parseInt(hex, 16);
   const extended =
     typeof extendedHint === 'boolean' ? extendedHint : hex.length > 3 || numeric > 0x7ff;
 
@@ -52,6 +52,8 @@ export function normalizeTraceFrameId(
     return { ok: false, error: 'id must be a non-empty hex string' };
   }
 
+  if (extendedHint !== undefined && typeof extendedHint !== 'boolean')
+    return { ok: false, error: 'extended must be a boolean' };
   const hint = typeof extendedHint === 'boolean' ? extendedHint : undefined;
   const parsed = normalizeCanId(id, hint);
   if (!parsed) {

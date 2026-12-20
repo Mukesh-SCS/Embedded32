@@ -175,3 +175,29 @@ describe('VirtualCANPort', () => {
     port.close();
   });
 });
+
+it('validates CAN IDs and bytes and isolates recipients from mutation', async () => {
+  const tx = new VirtualCANPort('isolated');
+  const rx = new VirtualCANPort('isolated');
+  try {
+    for (const frame of [
+      { id: 0x800, extended: false, data: [] },
+      { id: -1, data: [] },
+      { id: 0, data: [256] },
+      { id: 5, data: Array(9).fill(0) },
+    ]) {
+      await expect(tx.send(frame)).rejects.toThrow(RangeError);
+    }
+    const seen: CANFrame[] = [];
+    tx.onFrame((f) => {
+      f.data[0] = 0;
+      tx.close();
+    });
+    rx.onFrame((f) => seen.push(f));
+    await tx.send({ id: 0x18f00400, data: [25] });
+    expect(seen[0]).toMatchObject({ extended: true, data: [25] });
+  } finally {
+    tx.close();
+    rx.close();
+  }
+});

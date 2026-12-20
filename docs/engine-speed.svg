@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1130 482" role="img" aria-labelledby="title details">
+<title id="title">Engine speed in two CAN frames</title>
+<desc id="details">Both frames encode 1500 rpm in the fourth and fifth bytes. J1939 uses E0 2E and OBD-II uses 17 70.</desc>
+<rect width="1130" height="482" rx="18" fill="#102f2d"/>
+<g transform="translate(450,0)">
+            <defs>
+              <linearGradient id="box" x2="0" y2="1">
+                <stop stop-color="#f7fcf2" />
+                <stop offset="1" stop-color="#91afa7" />
+              </linearGradient>
+              <linearGradient id="cab" x2=".2" y2="1">
+                <stop stop-color="#d1ffa7" />
+                <stop offset=".7" stop-color="#83dba0" />
+                <stop offset="1" stop-color="#399580" />
+              </linearGradient>
+              <pattern width="8" height="8" patternUnits="userSpaceOnUse" id="ribs">
+                <path d="M0 0V8" stroke="#183934" opacity=".22" />
+              </pattern>
+              <g id="wheel">
+                <circle r="23" fill="#101e23" stroke="#698781" stroke-width="2" />
+                <circle r="15" stroke="#354846" fill="url(#box)" stroke-width="3" />
+                <circle
+                  r="9"
+                  stroke="#304a48"
+                  stroke-width="4"
+                  stroke-dasharray="3 4"
+                  fill="none"
+                />
+                <circle r="5" fill="#273e40" />
+              </g>
+              <pattern width="38" height="38" patternUnits="userSpaceOnUse" id="grid">
+                <path d="M0 38V0H38" stroke="#aefad4" opacity=".15" fill="none" />
+              </pattern>
+            </defs>
+            <path d="M0 0H680V245H0Z" fill="url(#grid)" />
+            <circle cx="555" cy="92" r="65" fill="#edcf86" />
+            <path
+              d="M0 148 110 99 140 102 211 42 234 53 265 36 387 93 427 70 453 78 489 57 519 77 557 69 587 84 653 44 680 72V200H0Z"
+              fill="#38736a"
+            />
+            <path
+              d="M0 161 131 127 260 150 336 86 423 137 482 95 549 116 612 78 633 86 680 56V210H0Z"
+              fill="#25534f"
+            />
+            <path d="M0 175 209 152 340 162 502 130 540 144 680 100V217H0Z" fill="#133b38" />
+            <path d="M0 201H680M0 221H680" stroke="#5c8980" stroke-width="1" />
+            <path
+              id="road"
+              d="M0 213H680"
+              stroke="#c1e3c2"
+              stroke-opacity=".62"
+              stroke-width="3"
+              stroke-dasharray="38 38"
+            />
+            <ellipse cx="324" cy="200" rx="259" ry="6" fill="#0b211f" />
+            <path d="M105 143H527V179H105Z" fill="#0a2023" />
+            <rect
+              x="62"
+              y="52"
+              width="366"
+              height="101"
+              rx="3"
+              fill="url(#box)"
+              stroke="#edf8ef"
+              stroke-width="2"
+            />
+            <path d="M66 56H425V148H66Z" fill="url(#ribs)" />
+            <path d="M62 141H428M64 65V152" stroke="#61857e" stroke-width="3" />
+            <path d="M74 149H420" stroke="#efae69" stroke-width="3" stroke-dasharray="16 28" />
+            <rect
+              x="187"
+              y="158"
+              width="117"
+              height="23"
+              rx="3"
+              fill="#96aeac"
+              stroke="#213d3a"
+              stroke-width="3"
+            />
+            <path d="M222 158V181M274 158V181" stroke="#274542" stroke-width="3" />
+            <path
+              d="M444 155V60Q486 59 508 88L532 128L564 136Q573 138 573 153V174H558Q545 133 515 162L510 174H445Z"
+              fill="url(#cab)"
+              stroke="#dcffca"
+              stroke-width="1.5"
+            />
+            <path d="M451 91H502L521 126H451Z" fill="#143336" stroke="#7cb398" stroke-width="2" />
+            <path d="M488 93H502L519 124H488Z" fill="#477c76" />
+            <path d="M480 91V155M451 91V150H480" stroke="#458978" stroke-width="2" fill="none" />
+            <path d="M459 133H469M527 140H555M527 145H555" stroke="#20403e" stroke-width="3" />
+            <rect x="444" y="158" width="59" height="22" rx="4" fill="url(#box)" />
+            <path d="M445 164H500M445 173H500" stroke="#607c79" stroke-width="2" />
+            <path d="M562 167H581V179H562Z" fill="#b4c8c4" />
+            <path d="M565 151H574V160H565Z" fill="#ffeaad" />
+            <use href="#wheel" x="109" y="178" />
+            <use href="#wheel" x="159" y="178" />
+            <use href="#wheel" x="356" y="178" />
+            <use href="#wheel" x="406" y="178" />
+            <use href="#wheel" x="535" y="178" />
+            <g fill="#20463e">
+              <path d="M167 84h31v6h-31zm0 12h18v6h-18zm0 12h31v6h-31z" />
+              <circle cx="194" cy="99" r="3.5" />
+              <text
+                x="207"
+                y="108"
+                font-size="25"
+                font-weight="800"
+                font-family="Arial,sans-serif"
+                letter-spacing="-1"
+              >
+                Embedded32
+              </text>
+            </g>
+          </g>
+<g font-family="Arial, sans-serif" fill="#f6fff7">
+<text x="42" y="66" fill="#a3edaa" font-size="20" font-weight="700" letter-spacing="2.5">ENGINE SPEED</text>
+<text x="38" y="154" font-weight="700" font-size="88" letter-spacing="-4">1,500<tspan font-size="36" letter-spacing="0" dx="18">rpm</tspan></text>
+<text x="42" y="204" fill="#c4e4d6" font-size="23">One reading, two byte orders</text>
+<path d="M40 245H1090M40 356H1090" stroke="#457369"/>
+<text x="42" y="301" font-size="28" font-weight="700">J1939</text><text x="42" y="331" font-size="18" fill="#c4e4d6">EEC1 · SPN 190</text>
+<rect x="249" y="272" rx="9" width="62" height="60" fill="#28504a"/><text x="280" y="311" font-size="25" font-family="monospace" font-weight="700" text-anchor="middle" fill="#e9f5ec">FF</text>
+<rect x="321" y="272" rx="9" width="62" height="60" fill="#28504a"/><text x="352" y="311" font-size="25" font-family="monospace" font-weight="700" text-anchor="middle" fill="#e9f5ec">FF</text>
+<rect x="393" y="272" rx="9" width="62" height="60" fill="#28504a"/><text x="424" y="311" font-size="25" font-family="monospace" font-weight="700" text-anchor="middle" fill="#e9f5ec">FF</text>
+<rect x="465" y="272" rx="9" width="62" height="60" fill="#b2efa0"/><text x="496" y="311" font-size="25" font-family="monospace" font-weight="700" text-anchor="middle" fill="#102f2d">E0</text>
+<rect x="537" y="272" rx="9" width="62" height="60" fill="#b2efa0"/><text x="568" y="311" font-size="25" font-family="monospace" font-weight="700" text-anchor="middle" fill="#102f2d">2E</text>
+<rect x="609" y="272" rx="9" width="62" height="60" fill="#28504a"/><text x="640" y="311" font-size="25" font-family="monospace" font-weight="700" text-anchor="middle" fill="#e9f5ec">FF</text>
+<rect x="681" y="272" rx="9" width="62" height="60" fill="#28504a"/><text x="712" y="311" font-size="25" font-family="monospace" font-weight="700" text-anchor="middle" fill="#e9f5ec">FF</text>
+<rect x="753" y="272" rx="9" width="62" height="60" fill="#28504a"/><text x="784" y="311" font-size="25" font-family="monospace" font-weight="700" text-anchor="middle" fill="#e9f5ec">FF</text>
+<text x="859" y="301" font-size="25" fill="#b2efa0" font-weight="700">12,000 × 0.125</text><text x="859" y="331" font-size="19" fill="#c4e4d6">Low byte first</text>
+<text x="42" y="410" font-size="28" font-weight="700">OBD-II</text><text x="42" y="440" font-size="18" fill="#c4e4d6">Service 01 · PID 0C</text>
+<rect x="249" y="381" rx="9" width="62" height="60" fill="#28504a"/><text x="280" y="420" font-size="25" font-family="monospace" font-weight="700" text-anchor="middle" fill="#e9f5ec">04</text>
+<rect x="321" y="381" rx="9" width="62" height="60" fill="#28504a"/><text x="352" y="420" font-size="25" font-family="monospace" font-weight="700" text-anchor="middle" fill="#e9f5ec">41</text>
+<rect x="393" y="381" rx="9" width="62" height="60" fill="#28504a"/><text x="424" y="420" font-size="25" font-family="monospace" font-weight="700" text-anchor="middle" fill="#e9f5ec">0C</text>
+<rect x="465" y="381" rx="9" width="62" height="60" fill="#f5d890"/><text x="496" y="420" font-size="25" font-family="monospace" font-weight="700" text-anchor="middle" fill="#102f2d">17</text>
+<rect x="537" y="381" rx="9" width="62" height="60" fill="#f5d890"/><text x="568" y="420" font-size="25" font-family="monospace" font-weight="700" text-anchor="middle" fill="#102f2d">70</text>
+<rect x="609" y="381" rx="9" width="62" height="60" fill="#28504a"/><text x="640" y="420" font-size="25" font-family="monospace" font-weight="700" text-anchor="middle" fill="#e9f5ec">00</text>
+<rect x="681" y="381" rx="9" width="62" height="60" fill="#28504a"/><text x="712" y="420" font-size="25" font-family="monospace" font-weight="700" text-anchor="middle" fill="#e9f5ec">00</text>
+<rect x="753" y="381" rx="9" width="62" height="60" fill="#28504a"/><text x="784" y="420" font-size="25" font-family="monospace" font-weight="700" text-anchor="middle" fill="#e9f5ec">00</text>
+<text x="859" y="410" font-size="25" fill="#f5d890" font-weight="700">6,000 ÷ 4</text><text x="859" y="440" font-size="19" fill="#c4e4d6">High byte first</text>
+</g></svg>

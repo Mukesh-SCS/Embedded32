@@ -1,4 +1,4 @@
-import { decodeFrame, resetBamState } from './decoder';
+import { createDecoder } from './decoder';
 import type { DecodedFrame, Trace, TraceFrame } from './types';
 
 export type PlayerState = 'idle' | 'playing' | 'paused' | 'finished';
@@ -46,6 +46,7 @@ const BITS_PER_FRAME = 128;
 const ROLLING_WINDOW_MS = 100;
 
 export class TracePlayer {
+  private decode = createDecoder();
   private frames: TraceFrame[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
   private decoded: DecodedFrame[] = [];
@@ -67,8 +68,10 @@ export class TracePlayer {
 
   load(trace: Trace): void {
     this.stop();
-    resetBamState();
-    this.frames = [...trace.frames].sort((a, b) => a.timestampMs - b.timestampMs);
+    this.decode = createDecoder();
+    const ordered = [...trace.frames].sort((a, b) => a.timestampMs - b.timestampMs);
+    const origin = ordered[0]?.timestampMs ?? 0;
+    this.frames = ordered.map((f) => ({ ...f, timestampMs: f.timestampMs - origin }));
     this.peakBusLoad = 0;
     this.emit();
   }
@@ -78,7 +81,7 @@ export class TracePlayer {
     if (this.state === 'finished') {
       this.index = 0;
       this.decoded = [];
-      resetBamState();
+      this.decode = createDecoder();
     }
     this.state = 'playing';
     this.scheduleNext();
@@ -97,8 +100,9 @@ export class TracePlayer {
     this.decoded = [];
     this.index = 0;
     this.selectedIndex = -1;
+    this.peakBusLoad = 0;
     this.state = 'idle';
-    resetBamState();
+    this.decode = createDecoder();
     this.emit();
   }
 
@@ -115,14 +119,14 @@ export class TracePlayer {
   stepForward(): void {
     this.clearTimer();
     if (this.index >= this.frames.length) return;
-    this.decoded = [...this.decoded, decodeFrame(this.frames[this.index])];
+    this.decoded = [...this.decoded, this.decode(this.frames[this.index])];
     this.index++;
     if (this.index >= this.frames.length) {
       this.state = this.loop ? 'playing' : 'finished';
       if (this.loop) {
         this.index = 0;
         this.decoded = [];
-        resetBamState();
+        this.decode = createDecoder();
         this.state = 'playing';
         this.scheduleNext();
       }
@@ -134,13 +138,16 @@ export class TracePlayer {
 
   stepBackward(): void {
     this.clearTimer();
-    if (this.index <= 0 && this.decoded.length === 0) return;
+    if (this.index <= 0 && !this.decoded.length) {
+      this.reset();
+      return;
+    }
     if (this.decoded.length > 0) {
       this.decoded = this.decoded.slice(0, -1);
       this.index = Math.max(0, this.index - 1);
     }
-    resetBamState();
-    this.decoded = this.frames.slice(0, this.index).map(decodeFrame);
+    this.decode = createDecoder();
+    this.decoded = this.frames.slice(0, this.index).map(this.decode);
     this.state = 'paused';
     this.emit();
   }
@@ -149,8 +156,8 @@ export class TracePlayer {
     this.clearTimer();
     const idx = Math.max(0, Math.min(targetIndex, this.frames.length));
     this.index = idx;
-    resetBamState();
-    this.decoded = this.frames.slice(0, idx).map(decodeFrame);
+    this.decode = createDecoder();
+    this.decoded = this.frames.slice(0, idx).map(this.decode);
     this.state = idx >= this.frames.length ? 'finished' : 'paused';
     this.emit();
   }
@@ -191,8 +198,7 @@ export class TracePlayer {
   }
 
   decodeAll(): DecodedFrame[] {
-    resetBamState();
-    return this.frames.map(decodeFrame);
+    return this.frames.map(createDecoder());
   }
 
   getTrace(): TraceFrame[] {
@@ -206,7 +212,7 @@ export class TracePlayer {
         if (this.loop) {
           this.index = 0;
           this.decoded = [];
-          resetBamState();
+          this.decode = createDecoder();
           this.timer = setTimeout(() => this.scheduleNext(), 1);
         } else {
           this.state = 'finished';
@@ -221,13 +227,13 @@ export class TracePlayer {
     const delay = this.index === 0 ? 0 : Math.max(0, (frame.timestampMs - prevTime) / this.speed);
 
     this.timer = setTimeout(() => {
-      this.decoded = [...this.decoded, decodeFrame(frame)];
+      this.decoded = [...this.decoded, this.decode(frame)];
       this.index++;
       if (this.index >= this.frames.length) {
         if (this.loop) {
           this.index = 0;
           this.decoded = [];
-          resetBamState();
+          this.decode = createDecoder();
           this.emit();
           this.timer = setTimeout(() => this.scheduleNext(), 1);
           return;
@@ -286,14 +292,19 @@ export class TracePlayer {
   private emit(): void {
     const rolling = this.rollingBusLoad();
     this.peakBusLoad = Math.max(this.peakBusLoad, rolling, this.busLoad());
-    const pgns = this.decoded.map((f) => f.pgn);
-    const sources = this.decoded.map((f) => f.sourceAddress);
+    if (this.selectedIndex >= this.decoded.length) this.selectedIndex = -1;
+    const pgns = this.decoded.filter((f) => f.frameFormat === 'extended').map((f) => f.pgn);
+    const sources = this.decoded
+      .filter((f) => f.frameFormat === 'extended')
+      .map((f) => f.sourceAddress);
     const dur = this.durationMs();
     const cur = this.currentTimeMs();
     const progress =
-      dur > 0
-        ? Math.min(100, Math.round(((cur - (this.frames[0]?.timestampMs ?? 0)) / dur) * 100))
-        : 0;
+      this.state === 'finished'
+        ? 100
+        : dur > 0
+          ? Math.min(100, Math.round(((cur - (this.frames[0]?.timestampMs ?? 0)) / dur) * 100))
+          : 0;
 
     this.onUpdate({
       state: this.state,

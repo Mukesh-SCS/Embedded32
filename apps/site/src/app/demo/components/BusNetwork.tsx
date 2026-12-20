@@ -10,6 +10,7 @@ const ECUS = [
 
 export function BusNetwork({ currentFrame }: { currentFrame: DecodedFrame | null }) {
   const activeSa = currentFrame?.sourceAddress;
+  const isTool = activeSa === 0xf9 || activeSa === 0xfa;
   const isFault = currentFrame?.isFault ?? false;
   const isBroadcast = currentFrame?.isBroadcast ?? true;
 
@@ -42,20 +43,20 @@ export function BusNetwork({ currentFrame }: { currentFrame: DecodedFrame | null
           <span>CAN BUS</span>
           {currentFrame && (
             <span className={styles.busState}>
-              {isBroadcast
-                ? 'BROADCAST'
-                : `→ DA 0x${currentFrame.destinationAddress.toString(16).padStart(2, '0')}`}
+              {currentFrame.frameFormat === 'standard'
+                ? '11-BIT CAN'
+                : isBroadcast
+                  ? 'BROADCAST'
+                  : `→ DA 0x${currentFrame.destinationAddress.toString(16).padStart(2, '0')}`}
             </span>
           )}
         </div>
         <div className={styles.ecuColumn}>
           <div
-            className={[styles.ecuNode, activeSa === 0xfa ? styles.ecuActive : '']
-              .filter(Boolean)
-              .join(' ')}
+            className={[styles.ecuNode, isTool ? styles.ecuActive : ''].filter(Boolean).join(' ')}
           >
             Diagnostic Tool
-            {activeSa === 0xfa && <span className={styles.activeTag}>TX</span>}
+            {isTool && <span className={styles.activeTag}>TX</span>}
           </div>
         </div>
       </div>

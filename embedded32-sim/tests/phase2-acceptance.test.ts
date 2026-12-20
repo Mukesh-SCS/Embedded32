@@ -3,7 +3,7 @@
  *
  * Tests the complete simulation flow:
  * - Simulation starts successfully
- * - ECUs claim addresses
+ * - ECUs start
  * - PGN 61444 (Engine Speed) is broadcast
  * - Request PGN (59904) is sent
  * - Response is received
@@ -12,12 +12,9 @@
 
 import { SimulationRunner } from '../src/SimulationRunner.js';
 import { PGN } from '@embedded32/j1939';
-import * as path from 'path';
-
-// __dirname is available in Jest's CommonJS context
 
 // Test configuration
-const TEST_DURATION_MS = 5000; // 5 seconds
+const TEST_DURATION_MS = 2200; // allows four diagnostic requests
 const MIN_FRAMES = 10;
 const MIN_EEC1_FRAMES = 5;
 const MIN_REQUESTS = 2;
@@ -28,15 +25,11 @@ describe('Phase 2 Acceptance Test', () => {
   let eec1Count = 0;
   let requestCount = 0;
   let responseCount = 0;
-  let ecusStarted: string[] = [];
+  const ecusStarted: string[] = [];
 
   beforeAll(async () => {
-    runner = new SimulationRunner();
-
-    // Load the basic-truck profile
-    const profilePath = path.resolve(__dirname, '../vehicle-profiles/basic-truck.json');
-    runner.loadProfile(profilePath);
-
+    runner = new SimulationRunner({ quiet: true });
+    runner.loadBuiltinProfile('basic-truck');
     // Track ECU starts
     runner.on('ecuStarted', (name: string) => {
       ecusStarted.push(name);
@@ -58,7 +51,7 @@ describe('Phase 2 Acceptance Test', () => {
     });
 
     // Track responses
-    runner.on('ecuResponse', (data: any) => {
+    runner.on('ecuResponse', () => {
       responseCount++;
     });
 
@@ -85,7 +78,7 @@ describe('Phase 2 Acceptance Test', () => {
     expect(ecusStarted).toContain('diag_tool');
   });
 
-  test('ECUs claim addresses correctly', () => {
+  test('ECUs start correctly', () => {
     // Verify via ecusStarted tracking since stop() clears the ecus map
     // The addresses are visible in the startup log output:
     // - engine: claimed SA=0x00
@@ -115,7 +108,7 @@ describe('Phase 2 Acceptance Test', () => {
 
   test('responses are received for requests', () => {
     // Responses may be fewer than requests due to timing
-    expect(responseCount).toBeGreaterThanOrEqual(0);
+    expect(responseCount).toBeGreaterThanOrEqual(1);
     console.log(`  Response frames: ${responseCount}`);
   });
 
@@ -130,7 +123,7 @@ describe('Phase 2 Acceptance Test', () => {
 describe('Transport Protocol BAM Test', () => {
   test('BAM can send multi-packet message', async () => {
     // This would test TP.BAM with a message > 8 bytes
-    // For now, we just verify the implementation exists
+    // Verify the wire frames and reassembled payload.
     const { J1939PortImpl } = await import('@embedded32/j1939');
     const { VirtualCANPort } = await import('@embedded32/can');
 
@@ -138,14 +131,17 @@ describe('Transport Protocol BAM Test', () => {
     const j1939Port = new J1939PortImpl(canPort, 0x00);
 
     // Track sent frames
-    let sentFrames: any[] = [];
+    const sentFrames: any[] = [];
     canPort.onFrame((frame) => {
       sentFrames.push(frame);
     });
 
     // Send a 10-byte message (requires BAM)
     const testData = [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a];
+    const payloads: number[][] = [];
+    j1939Port.onPGN(0xfeca, (msg) => payloads.push(msg.data));
     await j1939Port.sendPGN(0xfeca, testData);
+    expect(payloads).toEqual([testData]);
 
     // Wait for transmission
     await new Promise((resolve) => setTimeout(resolve, 200));

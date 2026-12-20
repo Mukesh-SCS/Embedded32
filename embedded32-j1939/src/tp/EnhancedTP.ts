@@ -58,14 +58,30 @@ export interface TPError {
  * Enhanced Transport Protocol Manager with event handling
  */
 export class EnhancedJ1939TP {
-  private tp: J1939TransportProtocol;
   private callbacks: TPEventCallbacks = {};
-  private cleanupInterval: ReturnType<typeof setInterval> | null = null;
-  private readonly MAX_ASSEMBLY_TIME_MS = 5000; // Max time to reassemble a message
-
+  private readonly sessions = new Map<
+    number,
+    {
+      tp: J1939TransportProtocol;
+      pgn: number;
+      da: number;
+      start: number;
+      last: number;
+      total: number;
+      packets: number;
+    }
+  >();
+  private readonly timer = setInterval(() => this.expire(), 1000);
   constructor() {
-    this.tp = new J1939TransportProtocol();
-    this.startCleanupTimer();
+    this.timer.unref?.();
+  }
+  private expire() {
+    for (const [sa, session] of this.sessions) {
+      if (Date.now() - session.last > 5000) {
+        this.sessions.delete(sa);
+        this.callbacks.onSessionTimeout?.(session.pgn, sa);
+      }
+    }
   }
 
   /**
@@ -79,7 +95,7 @@ export class EnhancedJ1939TP {
    * Process incoming TP control message (BAM or RTS/CTS)
    */
   processControlMessage(
-    canId: number,
+    _canId: number,
     data: number[],
     sourceAddress: number,
     destinationAddress: number
@@ -94,146 +110,119 @@ export class EnhancedJ1939TP {
       return;
     }
 
-    // Determine message type from control bytes
-    const byte0 = data[0];
-
+    this.expire();
     try {
-      switch (byte0) {
-        case 32: // BAM
-          this.handleBAM(data, sourceAddress);
-          break;
-
-        case 16: // RTS
-          this.handleRTS(data, sourceAddress, destinationAddress);
-          break;
-
-        case 17: // CTS
-          this.handleCTS(data, sourceAddress, destinationAddress);
-          break;
-
-        case 19: // End of Message
-          this.handleEndOfMessage(data, sourceAddress, destinationAddress);
-          break;
-
-        default:
-          this.triggerError({
-            code: 'INVALID_PACKET',
-            pgn: 0,
-            sourceAddress,
-            message: `Unknown TP message type: ${byte0}`,
-          });
-      }
+      if (
+        data.length !== 8 ||
+        Array.from(data).some((v) => !Number.isInteger(v) || v < 0 || v > 255)
+      )
+        throw new Error('Invalid control frame');
+      if (data[0] === 32 || data[0] === 16) {
+        const bam = data[0] === 32;
+        const {
+          pgn,
+          messageLength: total,
+          numberOfPackets: packets,
+        } = bam ? parseBAM(data) : parseRTS(data, destinationAddress);
+        if (
+          total < 9 ||
+          total > 1785 ||
+          packets !== Math.ceil(total / 7) ||
+          pgn > 0x3ffff ||
+          bam !== (destinationAddress === 255)
+        )
+          throw new Error('Invalid transport announcement');
+        const tp = new J1939TransportProtocol();
+        if (bam) tp.startBAM(pgn, total, packets);
+        else tp.startRTS(pgn, total, packets, destinationAddress);
+        const now = Date.now();
+        this.sessions.set(sourceAddress, {
+          tp,
+          pgn,
+          da: destinationAddress,
+          start: now,
+          last: now,
+          total,
+          packets,
+        });
+        if (bam) this.callbacks.onBAMStart?.(pgn, total);
+        else this.callbacks.onRTSReceived?.(pgn, sourceAddress);
+      } else if (data[0] === 17) {
+        const cts = parseCTS(data);
+        const s = this.sessions.get(destinationAddress);
+        if (!s || s.da !== sourceAddress || s.pgn !== cts.pgn) throw new Error('Unmatched CTS');
+        s.tp.processCTS(s.pgn, s.da, cts);
+        s.last = Date.now();
+        this.callbacks.onCTSSent?.(cts.pgn, sourceAddress);
+      } else if (data[0] === 19) {
+        // An acknowledgement contains no payload and must never manufacture one.
+        parseEndOfMessage(data, destinationAddress);
+      } else if (data[0] === 255) {
+        for (const [sender, session] of this.sessions) {
+          if (
+            (sender === sourceAddress && session.da === destinationAddress) ||
+            (sender === destinationAddress && session.da === sourceAddress)
+          )
+            this.sessions.delete(sender);
+        }
+      } else throw new Error('Unknown control byte');
     } catch (error) {
-      this.triggerError({
-        code: 'ASSEMBLY_FAILED',
-        pgn: (data[6] << 16) | (data[5] << 8) | data[4],
-        sourceAddress,
-        message: `TP processing error: ${error}`,
-      });
+      this.triggerError({ code: 'INVALID_PACKET', pgn: 0, sourceAddress, message: String(error) });
     }
   }
 
-  /**
-   * Process TP data transfer frame (actual message data)
-   */
+  /** Observe one transfer per sender. Emit only the bytes actually received. */
   processDataFrame(pgn: number, packetNumber: number, data: number[], sourceAddress: number): void {
-    // Route to appropriate session based on PGN
-    // The base J1939TransportProtocol handles the actual reassembly
-    // This is where you'd integrate with BAM/RTS session handlers
-
-    if (data.length !== 7) {
+    this.expire();
+    const s = this.sessions.get(sourceAddress);
+    if (!s || s.pgn !== pgn || data.length !== 7) {
       this.triggerError({
         code: 'INVALID_PACKET',
         pgn,
         sourceAddress,
-        message: `Invalid TP data frame length: ${data.length}`,
+        message: 'No matching transfer or invalid frame length',
       });
+      return;
     }
-  }
-
-  /**
-   * Destroy and cleanup
-   */
-  destroy(): void {
-    if (this.cleanupInterval) {
-      clearInterval(this.cleanupInterval);
-    }
-  }
-
-  /**
-   * Get status of all active sessions
-   */
-  getStatus() {
-    return this.tp.getStatus();
-  }
-
-  // Private methods
-
-  private handleBAM(data: number[], sourceAddress: number): void {
-    const bam = parseBAM(data);
-
-    if (this.callbacks.onBAMStart) {
-      this.callbacks.onBAMStart(bam.pgn, bam.messageLength);
-    }
-
-    // Start BAM reassembly
-    this.tp.startBAM(bam.pgn, bam.messageLength, bam.numberOfPackets);
-  }
-
-  private handleRTS(data: number[], sourceAddress: number, destinationAddress: number): void {
-    const rts = parseRTS(data, sourceAddress);
-
-    if (this.callbacks.onRTSReceived) {
-      this.callbacks.onRTSReceived(rts.pgn, sourceAddress);
-    }
-
-    // Start RTS session
-    this.tp.startRTS(rts.pgn, rts.messageLength, rts.numberOfPackets, sourceAddress);
-  }
-
-  private handleCTS(data: number[], sourceAddress: number, destinationAddress: number): void {
-    const cts = parseCTS(data);
-
-    if (this.callbacks.onCTSSent) {
-      this.callbacks.onCTSSent(cts.pgn, sourceAddress);
-    }
-
-    // Process CTS in RTS session
-    this.tp.processCTS(cts.pgn, sourceAddress, cts);
-  }
-
-  private handleEndOfMessage(
-    data: number[],
-    sourceAddress: number,
-    destinationAddress: number
-  ): void {
-    const eom = parseEndOfMessage(data, sourceAddress);
-
-    // Session complete - trigger callback with reassembled message
-    if (this.callbacks.onMessageComplete) {
-      this.callbacks.onMessageComplete({
-        pgn: eom.pgn,
+    const isBroadcast = s.da === 255;
+    const session = isBroadcast
+      ? s.tp.addBAMPacket(pgn, packetNumber, data)
+      : s.tp.addRTSPacket(pgn, s.da, packetNumber, data);
+    if (!session) {
+      this.triggerError({
+        code: 'INVALID_PACKET',
+        pgn,
         sourceAddress,
-        data: new Array(eom.totalMessageLength).fill(0), // Would be filled with actual data
-        timestamp: Date.now(),
-        totalFrames: eom.totalPackets,
-        assemblyTimeMs: 0,
-        isBroadcast: false,
+        message: 'Invalid sequence or bytes',
+      });
+      return;
+    }
+    s.last = Date.now();
+    if (session.complete) {
+      this.sessions.delete(sourceAddress);
+      this.callbacks.onMessageComplete?.({
+        pgn,
+        sourceAddress,
+        destinationAddress: s.da,
+        data: session.assembledData,
+        timestamp: s.last,
+        totalFrames: s.packets,
+        assemblyTimeMs: s.last - s.start,
+        isBroadcast,
       });
     }
   }
 
-  private triggerError(error: TPError): void {
-    if (this.callbacks.onError) {
-      this.callbacks.onError(error);
-    }
+  destroy() {
+    clearInterval(this.timer);
+    this.sessions.clear();
   }
-
-  private startCleanupTimer(): void {
-    // Clean up old sessions every 5 seconds
-    this.cleanupInterval = setInterval(() => {
-      this.tp.cleanup(this.MAX_ASSEMBLY_TIME_MS);
-    }, 5000);
+  getStatus() {
+    const activeBamSessions = Array.from(this.sessions.values()).filter((s) => s.da === 255).length;
+    return { activeBamSessions, activeRtsSessions: this.sessions.size - activeBamSessions };
+  }
+  private triggerError(error: TPError) {
+    this.callbacks.onError?.(error);
   }
 }
 
@@ -249,7 +238,7 @@ export function isTPControlMessage(pgn: number): boolean {
  * Data frames have format: [SequenceNumber, Data(7 bytes)]
  */
 export function extractTPSequenceNumber(data: number[]): number {
-  return data[0] & 0x1f; // Sequence number is 5 bits
+  return data[0];
 }
 
 /**
@@ -258,28 +247,3 @@ export function extractTPSequenceNumber(data: number[]): number {
 export function extractTPData(data: number[]): number[] {
   return data.slice(1, 8);
 }
-
-/**
- * Real-world TP example: Monitor a vehicle's high-bandwidth sensor data
- *
- * Usage:
- * ```typescript
- * const tp = new EnhancedJ1939TP();
- *
- * tp.on('onMessageComplete', (msg) => {
- *   console.log(`Received ${msg.data.length} bytes from PGN 0x${msg.pgn.toString(16)}`);
- *   storeInDatabase(msg);
- * });
- *
- * tp.on('onError', (err) => {
- *   logger.warn(`TP Error: ${err.message}`);
- * });
- *
- * // When CAN message arrives:
- * can.onMessage((frame) => {
- *   if (isTPControlMessage(frame.pgn)) {
- *     tp.processControlMessage(frame.id, frame.data, frame.sourceAddress, 0xFF);
- *   }
- * });
- * ```
- */

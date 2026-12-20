@@ -1,0 +1,35 @@
+{
+  "name": "overheat",
+  "description": "Truck with high coolant temperature and an active DM1 warning",
+  "bus": {
+    "interface": "vcan0",
+    "bitrate": 250000
+  },
+  "ecus": [
+    {
+      "name": "engine",
+      "address": 0,
+      "rateMs": 100,
+      "enabled": true
+    },
+    {
+      "name": "transmission",
+      "address": 3,
+      "rateMs": 100,
+      "enabled": true
+    },
+    {
+      "name": "diag_tool",
+      "address": 249,
+      "rateMs": 500,
+      "enabled": true
+    }
+  ],
+  "faults": {
+    "engine_overheat": true
+  },
+  "simulation": {
+    "tickMs": 10,
+    "durationMs": 0
+  }
+}

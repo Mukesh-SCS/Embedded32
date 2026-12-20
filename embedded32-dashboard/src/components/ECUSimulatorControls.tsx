@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useDashboard } from '../hooks/useDashboardState';
 import { sendCommand } from '../services/ws';
 
 interface FaultType {
@@ -8,87 +9,25 @@ interface FaultType {
 }
 
 const FAULT_TYPES: FaultType[] = [
-  { spn: 102, fmi: 1, description: 'Turbocharger Speed Low' },
-  { spn: 84, fmi: 0, description: 'Engine Speed High' },
-  { spn: 190, fmi: 2, description: 'Engine Coolant Temperature Data Invalid' },
-  { spn: 110, fmi: 1, description: 'Engine Fuel Pressure Low' },
-  { spn: 100, fmi: 0, description: 'Engine Oil Pressure High' },
-  { spn: 1000, fmi: 3, description: 'Transmission Fluid Temperature Low' },
-  { spn: 1001, fmi: 0, description: 'Transmission Fluid Temperature High' },
-  { spn: 1234, fmi: 1, description: 'Engine Exhaust Temperature High' },
-  { spn: 5247, fmi: 2, description: 'Electronic Engine Control Unit Failure' },
-  { spn: 5348, fmi: 0, description: 'CAN Data Bus Error' },
+  { spn: 110, fmi: 16, description: 'Coolant temperature above normal' },
+  { spn: 190, fmi: 2, description: 'Erratic engine speed signal' },
+  { spn: 100, fmi: 1, description: 'Low engine oil pressure' },
+  { spn: 168, fmi: 0, description: 'High battery voltage' },
+  { spn: 84, fmi: 9, description: 'Abnormal vehicle speed update rate' },
 ];
 
 const ECUSimulatorControls: React.FC = () => {
-  const [engineRunning, setEngineRunning] = useState(false);
-  const [rpm, setRpm] = useState(800);
-  const [selectedFault, setSelectedFault] = useState<FaultType>(FAULT_TYPES[0]);
-  const [activeFaults, setActiveFaults] = useState<Set<number>>(new Set());
-
-  const startEngine = () => {
-    setEngineRunning(true);
-    sendCommand({ type: 'command', target: 'engine', action: 'start' });
-  };
-
-  const stopEngine = () => {
-    setEngineRunning(false);
-    setRpm(0);
-    sendCommand({ type: 'command', target: 'engine', action: 'stop' });
-  };
-
-  const injectFault = () => {
-    sendCommand({
-      type: 'j1939.dm1.inject',
-      spn: selectedFault.spn,
-      fmi: selectedFault.fmi,
-      description: selectedFault.description,
-    });
-    setActiveFaults(new Set(activeFaults).add(selectedFault.spn));
-  };
-
-  const clearFault = (spn: number) => {
-    const newFaults = new Set(activeFaults);
-    newFaults.delete(spn);
-    setActiveFaults(newFaults);
-
-    if (newFaults.size === 0) {
-      sendCommand({ type: 'j1939.dm1.clear' });
-    } else {
-      sendCommand({ type: 'j1939.dm1.clear' });
-      newFaults.forEach((activeSPN) => {
-        const fault = FAULT_TYPES.find((f) => f.spn === activeSPN);
-        if (fault) {
-          sendCommand({
-            type: 'j1939.dm1.inject',
-            spn: fault.spn,
-            fmi: fault.fmi,
-            description: fault.description,
-          });
-        }
-      });
-    }
-  };
-
-  const clearAllFaults = () => {
-    setActiveFaults(new Set());
-    sendCommand({ type: 'j1939.dm1.clear' });
-  };
-
-  const adjustRpm = (delta: number) => {
-    const newRpm = Math.max(0, Math.min(3000, rpm + delta));
-    setRpm(newRpm);
-    sendCommand({ type: 'engine.rpm.adjust', amount: delta, targetRpm: newRpm });
-  };
-
-  const getFMIColor = (fmi: number) => {
-    if (fmi === 0) return '#ef4444';
-    if (fmi === 1) return '#f97316';
-    if (fmi === 2) return '#eab308';
-    if (fmi === 3) return '#0ea5e9';
-    return '#9ca3af';
-  };
-
+  const { state } = useDashboard();
+  const { engineRunning, rpm } = state;
+  const [selectedFault, setSelectedFault] = useState(FAULT_TYPES[0]);
+  const activeFaults = new Set(state.dm1Faults.map((f) => f.spn));
+  const startEngine = () => sendCommand({ type: 'command', target: 'engine', action: 'start' });
+  const stopEngine = () => sendCommand({ type: 'command', target: 'engine', action: 'stop' });
+  const injectFault = () => sendCommand({ type: 'j1939.dm1.inject', ...selectedFault });
+  const clearFault = (spn: number) => sendCommand({ type: 'j1939.dm1.clear', spn });
+  const clearAllFaults = () => sendCommand({ type: 'j1939.dm1.clear' });
+  const adjustRpm = (delta: number) =>
+    sendCommand({ type: 'engine.rpm.adjust', targetRpm: Math.max(0, Math.min(3000, rpm + delta)) });
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {/* Engine Control Card */}
@@ -102,7 +41,7 @@ const ECUSimulatorControls: React.FC = () => {
         <div className="card-body" style={{ display: 'flex', gap: 8 }}>
           <button
             onClick={startEngine}
-            disabled={engineRunning}
+            disabled={!state.connected || engineRunning}
             className="btn btn-primary"
             style={{ opacity: engineRunning ? 0.5 : 1 }}
           >
@@ -179,7 +118,7 @@ const ECUSimulatorControls: React.FC = () => {
                 </option>
               ))}
             </select>
-            <button onClick={injectFault} className="btn btn-primary">
+            <button disabled={!state.connected} onClick={injectFault} className="btn btn-primary">
               Inject
             </button>
           </div>
@@ -201,7 +140,7 @@ const ECUSimulatorControls: React.FC = () => {
                         alignItems: 'center',
                         gap: 4,
                         padding: '4px 8px',
-                        background: getFMIColor(fault.fmi),
+                        background: '#b45309',
                         color: fault.fmi === 2 ? '#000' : 'white',
                         borderRadius: 4,
                         fontSize: 10,

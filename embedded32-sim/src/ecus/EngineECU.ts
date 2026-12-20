@@ -9,15 +9,23 @@
  * - PGN Request (59904) for engine data
  *
  * Accepts commands:
- * - PGN 61184 (0xEF00) - Engine Control Command (Proprietary B)
+ * - PGN 61184 (0xEF00) - Engine Control Command (Proprietary A)
  *   Bytes 0-1: Target RPM, Byte 2: Enable (0=ignore, 1=apply)
  */
 
 import { IECUSimulator, ECUConfig, SimState } from '../interfaces/SimPort.js';
-import { IJ1939Port, PGN, J1939Message } from '@embedded32/j1939';
+import {
+  encodeDM1,
+  PGN_DM1,
+  encodeEEC1,
+  encodeET1,
+  IJ1939Port,
+  PGN,
+  J1939Message,
+} from '@embedded32/j1939';
 import { EventEmitter } from 'events';
 
-// Engine Control Command PGN (Proprietary B)
+// Engine Control Command PGN (Proprietary A)
 const PGN_ENGINE_CONTROL_CMD = 0xef00;
 
 /**
@@ -56,8 +64,13 @@ export class EngineECU extends EventEmitter implements IECUSimulator {
   private targetRpm: number = 1500;
   private rpmRampRate: number = 50; // RPM per 100ms
 
-  constructor(config: ECUConfig) {
+  private lastWarningMs = -1000;
+  constructor(
+    config: ECUConfig,
+    private readonly overheat = false
+  ) {
     super();
+    if (overheat) this.ecuState.coolantTemp = 112;
     this.config = {
       ...config,
       rateMs: config.rateMs || 100,
@@ -138,10 +151,10 @@ export class EngineECU extends EventEmitter implements IECUSimulator {
   private async handleRequest(pgn: number, requesterSA: number): Promise<void> {
     if (!this.j1939Port) return;
 
-    if (pgn === PGN.EEC1) {
+    if (pgn === PGN.EEC1 || pgn === PGN.ET1) {
       // Respond with current engine data
-      const data = this.buildEEC1Data();
-      await this.j1939Port.sendPGN(PGN.EEC1, data, requesterSA);
+      const data = pgn === PGN.EEC1 ? this.buildEEC1Data() : this.buildET1Data();
+      await this.j1939Port.sendPGN(pgn, data, requesterSA);
       this.emit('responded', { pgn, requesterSA });
     }
   }
@@ -176,7 +189,7 @@ export class EngineECU extends EventEmitter implements IECUSimulator {
 
     // Check if it's time to broadcast
     if (nowMs - this.lastBroadcastMs >= this.config.rateMs) {
-      this.broadcast();
+      this.broadcast(nowMs);
       this.lastBroadcastMs = nowMs;
     }
   }
@@ -205,14 +218,14 @@ export class EngineECU extends EventEmitter implements IECUSimulator {
 
     // Coolant temp slowly rises
     if (this.ecuState.coolantTemp < 95) {
-      this.ecuState.coolantTemp += 0.01;
+      this.ecuState.coolantTemp = Math.min(95, this.ecuState.coolantTemp + deltaMs * 0.001);
     }
   }
 
   /**
    * Broadcast PGN messages
    */
-  private async broadcast(): Promise<void> {
+  private async broadcast(nowMs: number): Promise<void> {
     if (!this.j1939Port) return;
 
     try {
@@ -220,9 +233,14 @@ export class EngineECU extends EventEmitter implements IECUSimulator {
       const eec1Data = this.buildEEC1Data();
       await this.j1939Port.sendPGN(PGN.EEC1, eec1Data);
 
+      if (this.state !== SimState.RUNNING) return;
       // Broadcast ET1 (Engine Temperature)
       const et1Data = this.buildET1Data();
       await this.j1939Port.sendPGN(PGN.ET1, et1Data);
+      if (this.state === SimState.RUNNING && this.overheat && nowMs - this.lastWarningMs >= 1000) {
+        this.lastWarningMs = nowMs;
+        await this.j1939Port.sendPGN(PGN_DM1, encodeDM1(110, 16));
+      }
 
       this.emit('broadcast', {
         pgn: PGN.EEC1,
@@ -234,59 +252,11 @@ export class EngineECU extends EventEmitter implements IECUSimulator {
     }
   }
 
-  /**
-   * Build EEC1 data (PGN 61444)
-   *
-   * Byte 0-1: Engine Torque Mode (bits 0-3), Reserved
-   * Byte 2: Driver Demand Engine Torque
-   * Byte 3: Actual Engine Torque
-   * Byte 4-5: Engine Speed (0.125 rpm/bit)
-   * Byte 6: Source Address of Controlling Device
-   * Byte 7: Reserved
-   */
-  private buildEEC1Data(): number[] {
-    // Engine speed in 0.125 RPM resolution
-    const rpmRaw = Math.round(this.ecuState.rpm / 0.125);
-
-    // Torque in % (offset -125, resolution 1%)
-    const torqueRaw = Math.round(this.ecuState.torque + 125);
-
-    return [
-      0xf0, // Byte 0: Torque mode
-      0xff, // Byte 1: Reserved
-      torqueRaw & 0xff, // Byte 2: Driver demand torque
-      torqueRaw & 0xff, // Byte 3: Actual torque
-      rpmRaw & 0xff, // Byte 4: Engine speed LSB
-      (rpmRaw >> 8) & 0xff, // Byte 5: Engine speed MSB
-      0xff, // Byte 6: Source address
-      0xff, // Byte 7: Reserved
-    ];
+  private buildEEC1Data() {
+    return encodeEEC1(this.ecuState.rpm, this.ecuState.torque);
   }
-
-  /**
-   * Build ET1 data (PGN 65262)
-   *
-   * Byte 0: Engine Coolant Temperature (offset -40°C, 1°C/bit)
-   * Byte 1: Engine Fuel Temperature 1
-   * Byte 2-3: Engine Oil Temperature 1
-   * Byte 4-5: Engine Turbo Oil Temperature
-   * Byte 6: Engine Intercooler Temperature
-   * Byte 7: Reserved
-   */
-  private buildET1Data(): number[] {
-    // Coolant temp with -40°C offset
-    const coolantRaw = Math.round(this.ecuState.coolantTemp + 40);
-
-    return [
-      coolantRaw & 0xff, // Byte 0: Coolant temp
-      0xff, // Byte 1: Fuel temp
-      0xff,
-      0xff, // Byte 2-3: Oil temp
-      0xff,
-      0xff, // Byte 4-5: Turbo oil temp
-      0xff, // Byte 6: Intercooler temp
-      0xff, // Byte 7: Reserved
-    ];
+  private buildET1Data() {
+    return encodeET1(this.ecuState.coolantTemp);
   }
 
   getState(): SimState {
@@ -309,6 +279,7 @@ export class EngineECU extends EventEmitter implements IECUSimulator {
    * Set target RPM for simulation
    */
   setTargetRpm(rpm: number): void {
+    if (!Number.isFinite(rpm)) throw new RangeError('Invalid RPM');
     this.targetRpm = Math.max(0, Math.min(8000, rpm));
   }
 
@@ -316,6 +287,7 @@ export class EngineECU extends EventEmitter implements IECUSimulator {
    * Set throttle position
    */
   setThrottle(percent: number): void {
+    if (!Number.isFinite(percent)) throw new RangeError('Invalid throttle');
     this.ecuState.throttle = Math.max(0, Math.min(100, percent));
     this.targetRpm = 800 + (this.ecuState.throttle / 100) * 2200;
   }

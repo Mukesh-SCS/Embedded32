@@ -55,7 +55,7 @@ None for core runtime alone. GPIO/LED modules need Raspberry Pi hardware when en
 
 ## Browser compatibility
 
-**Node.js focused.** Scheduler and message bus are not packaged for browser use in v1.0.
+**Node.js focused.** Scheduler and message bus are not packaged for browser use in this release.
 
 ## Common errors
 
@@ -74,7 +74,7 @@ None for core runtime alone. GPIO/LED modules need Raspberry Pi hardware when en
 
 ## Version compatibility
 
-`@embedded32/core@1.0.0` matches supervisor and CLI **1.0.0** in this release train.
+`@embedded32/core@2.0.0` matches supervisor and CLI **2.0.0** in this release train.
 
 ## License
 

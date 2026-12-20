@@ -10,25 +10,18 @@ Educational SAE J1939 helpers for Embedded32: 29-bit ID parsing, a partial PGN c
 npm install @embedded32/j1939 @embedded32/can
 ```
 
-## Minimum runnable example
+## Decode a speed and a warning
 
-```typescript
-import { parseJ1939Id, decodeJ1939, buildJ1939Id } from '@embedded32/j1939';
+```js
+import { encodeEEC1, decodeSPNValue, encodeDM1, decodeDiagnosticPayload } from '@embedded32/j1939';
 
-const parsed = parseJ1939Id(0x18f00401);
-console.log(parsed.pgn, parsed.sa);
-
-const msg = decodeJ1939({
-  id: 0x18f00401,
-  data: [0, 0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70],
-  extended: true,
-});
-console.log(msg.name);
-
-const id = buildJ1939Id({ priority: 6, pgn: 0xf004, sa: 0x00 });
+const bytes = encodeEEC1(1500);
+const speed = decodeSPNValue(190, bytes, 3);
+if (speed.isValid) console.log(speed.value, speed.units); // 1500 rpm
+console.log(decodeDiagnosticPayload(encodeDM1(110, 16))?.dtcs[0]);
 ```
 
-Full walkthrough: [examples/j1939-basic.ts](../examples/j1939-basic.ts) - `npx tsx examples/j1939-basic.ts`
+Offsets are zero-based. Use bytes 4 and 5 for engine speed and the first byte for ET1 coolant. A DM1 code begins after the two lamp bytes. The built-in J1939 port supports single frames and broadcast BAM. It rejects addressed multi-packet sends because they need an RTS/CTS session.
 
 ## Public API overview
 
@@ -73,7 +66,7 @@ Decode functions are pure TypeScript and may be bundled for browser demos. Socke
 
 ## Version compatibility
 
-Use `@embedded32/j1939@1.0.0` with matching `@embedded32/can@1.0.0`. Transport and diagnostics APIs may expand in minor releases without breaking parse/decode.
+Use `@embedded32/j1939@2.0.0` with matching `@embedded32/can@2.0.0`. Regenerate legacy synthetic traces with the corrected signal layouts before comparing decoded values.
 
 ## License
 

@@ -14,7 +14,9 @@ const PGNDetailsPanel: React.FC = () => {
       '0XF004': 'EEC1 - Electronic Engine Controller 1',
       '0XF003': 'EEC2 - Electronic Engine Controller 2',
       '0XFEEE': 'Engine Temperature 1',
-      '0XF001': 'ETC1 - Electronic Transmission Controller 1',
+      '0XF000': 'ETC1 - Electronic Transmission Controller 1',
+      '0XF005': 'ETC2 - Electronic Transmission Controller 2',
+      '0XF001': 'Electronic Brake Controller 1',
       '0XFEF2': 'Fuel Economy',
       '0XFECA': 'DM1 - Active Diagnostic Trouble Codes',
     };
@@ -26,7 +28,9 @@ const PGNDetailsPanel: React.FC = () => {
       '0XF004': "SAE J1939-71: Contains engine speed, torque, and driver's demand parameters.",
       '0XF003': 'SAE J1939-71: Contains acceleration control and engine load information.',
       '0XFEEE': 'SAE J1939-71: Contains engine coolant and oil temperature readings.',
-      '0XF001': 'SAE J1939-71: Contains transmission gear, range, and mode information.',
+      '0XF000': 'Transmission output shaft speed.',
+      '0XF005': 'Selected and current transmission gear.',
+      '0XF001': 'Brake controller information.',
       '0XFEF2': 'SAE J1939-71: Contains fuel rate and economy calculations.',
       '0XFECA': 'SAE J1939-73: Contains active diagnostic trouble codes (DTCs).',
     };
@@ -94,13 +98,13 @@ const PGNDetailsPanel: React.FC = () => {
 
         <div style={{ marginBottom: 12 }}>
           <strong style={{ color: '#666', fontSize: 12 }}>Priority</strong>
-          <div style={{ fontSize: 14, marginTop: 4 }}>{selectedPGN.parameters.priority || '-'}</div>
+          <div style={{ fontSize: 14, marginTop: 4 }}>{selectedPGN.parameters.priority ?? '-'}</div>
         </div>
 
         <div style={{ marginBottom: 12 }}>
           <strong style={{ color: '#666', fontSize: 12 }}>Timestamp</strong>
           <div style={{ fontSize: 14, marginTop: 4 }}>
-            {new Date(selectedPGN.timestamp * 1000).toLocaleString()}
+            {new Date(selectedPGN.timestamp).toLocaleString()}
           </div>
         </div>
       </div>
@@ -123,33 +127,6 @@ const PGNDetailsPanel: React.FC = () => {
           <div style={{ color: '#999', fontSize: 13 }}>No SPN values available</div>
         )}
       </div>
-
-      {selectedPGN.parameters.engineSpeed && (
-        <div style={{ marginBottom: 24 }}>
-          <strong style={{ fontSize: 14, marginBottom: 8, display: 'block' }}>
-            Engine Parameters
-          </strong>
-          {selectedPGN.parameters.engineSpeed && (
-            <div style={{ fontSize: 24, fontWeight: 'bold', color: '#4caf50', marginBottom: 8 }}>
-              {selectedPGN.parameters.engineSpeed} rpm
-            </div>
-          )}
-          {selectedPGN.parameters.coolantTemp && (
-            <div style={{ fontSize: 18, color: '#ff9800' }}>
-              {selectedPGN.parameters.coolantTemp} °C
-            </div>
-          )}
-        </div>
-      )}
-
-      {selectedPGN.parameters.transmissionGear && (
-        <div style={{ marginBottom: 24 }}>
-          <strong style={{ fontSize: 14, marginBottom: 8, display: 'block' }}>Transmission</strong>
-          <div style={{ fontSize: 16 }}>
-            Gear: <strong>{selectedPGN.parameters.transmissionGear}</strong>
-          </div>
-        </div>
-      )}
 
       <div
         style={{

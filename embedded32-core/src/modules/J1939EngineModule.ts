@@ -25,16 +25,15 @@ export class J1939EngineModule extends BaseModule {
   onStart() {
     this.log('J1939 Engine ECU module started');
 
-    // Listen for simple "start/stop" commands
-    this.bus.subscribe('engine.command', (msg: any) => {
-      const cmd = msg.payload?.cmd;
-      if (cmd === 'start') this.startEngine();
-      if (cmd === 'stop') this.stopEngine();
-    });
-
+    this.bus.subscribe('engine.command', this.command);
     // Simulate engine behaviour at 100ms steps
     this.tickInterval = this.scheduler.every(100, () => this.tick());
   }
+
+  private readonly command = (msg: { payload?: { cmd?: string } }) => {
+    if (msg.payload?.cmd === 'start') this.startEngine();
+    if (msg.payload?.cmd === 'stop') this.stopEngine();
+  };
 
   private startEngine() {
     this.log('Engine start command received');
@@ -59,13 +58,16 @@ export class J1939EngineModule extends BaseModule {
     // Simulated J1939 PGN F004 (Engine Speed)
     const pgnEngineSpeed = 0xf004;
 
-    // "Raw" bytes encoding (very simplified)
+    // EEC1, SPN 513 in byte 3, SPN 190 low byte first in bytes 4 and 5.
     const engineSpeedRaw = Math.round(this.state.rpm * 8); // 0.125 rpm/bit
     const low = engineSpeedRaw & 0xff;
     const high = (engineSpeedRaw >> 8) & 0xff;
-    const data = [low, high]; // only 2 bytes used for this example
+    const data = [255, 255, this.state.torquePercent + 125, low, high, 255, 255, 255];
 
-    this.bus.publish('j1939.tx', {
+    return this.bus.publish('j1939.tx', {
+      sa: 0,
+      sourceAddress: 0,
+      priority: 3,
       pgn: pgnEngineSpeed,
       description: 'Engine Speed',
       rpm: this.state.rpm,
@@ -76,6 +78,8 @@ export class J1939EngineModule extends BaseModule {
   }
 
   onStop() {
+    this.bus.unsubscribe('engine.command', this.command);
+    this.state = { running: false, rpm: 0, torquePercent: 0 };
     this.log('J1939 Engine ECU module stopped');
     if (this.tickInterval) {
       this.scheduler.clear(this.tickInterval);

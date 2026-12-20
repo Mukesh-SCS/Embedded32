@@ -5,14 +5,15 @@
  */
 
 import * as fs from 'fs';
-import * as path from 'path';
-import { VehicleProfile, IECUSimulator, SimState } from './interfaces/SimPort.js';
+import { fileURLToPath } from 'node:url';
+import { decodeSPNValue, PGN_DM1, decodeDiagnosticPayload } from '@embedded32/j1939';
+import { VehicleProfile, IECUSimulator } from './interfaces/SimPort.js';
 import { DeterministicScheduler } from './scheduler/DeterministicScheduler.js';
 import { EngineECU } from './ecus/EngineECU.js';
 import { TransmissionECU } from './ecus/TransmissionECU.js';
 import { DiagnosticToolECU } from './ecus/DiagnosticToolECU.js';
-import { VirtualCANPort, ICANPort } from '@embedded32/can';
-import { J1939PortImpl, parseJ1939Id, getPGNInfo, IJ1939Port } from '@embedded32/j1939';
+import { VirtualCANPort } from '@embedded32/can';
+import { J1939PortImpl, parseJ1939Id, getPGNInfo } from '@embedded32/j1939';
 import { PGN } from '@embedded32/j1939';
 import { EventEmitter } from 'events';
 
@@ -25,6 +26,52 @@ export interface SimulationRunnerEvents {
   ecuStarted: (name: string, address: number) => void;
   frame: (frameInfo: FrameInfo) => void;
   error: (error: Error) => void;
+}
+
+function validateProfile(profile: VehicleProfile) {
+  const validMs = (n: number) => Number.isInteger(n) && n >= 1 && n <= 2147483647;
+  if (
+    !profile ||
+    typeof profile.name !== 'string' ||
+    !profile.name.trim() ||
+    typeof profile.bus?.interface !== 'string' ||
+    !profile.bus.interface.trim() ||
+    !Number.isInteger(profile.bus.bitrate) ||
+    profile.bus.bitrate <= 0 ||
+    !Array.isArray(profile.ecus)
+  )
+    throw new Error('Invalid vehicle profile. Check name, bus and ecus.');
+  const { tickMs = 10, durationMs = 0 } = profile.simulation ?? {};
+  if (!validMs(tickMs) || (durationMs !== 0 && !validMs(durationMs)))
+    throw new Error('Invalid simulation timing');
+  const names = new Set<string>(),
+    addresses = new Set<number>();
+  for (const ecu of profile.ecus) {
+    if (
+      !ecu ||
+      typeof ecu !== 'object' ||
+      (ecu.enabled !== undefined && typeof ecu.enabled !== 'boolean')
+    )
+      throw new Error('Invalid ECU configuration');
+    if (ecu.enabled === false) continue;
+    if (
+      !['engine', 'transmission', 'diag_tool'].includes(ecu.name) ||
+      !validMs(ecu.rateMs) ||
+      !Number.isInteger(ecu.address) ||
+      ecu.address < 0 ||
+      ecu.address > 253
+    )
+      throw new Error('Invalid ECU name, address or rateMs');
+    if (names.has(ecu.name) || addresses.has(ecu.address))
+      throw new Error('Duplicate ECU name or source address');
+    names.add(ecu.name);
+    addresses.add(ecu.address);
+  }
+  if (!names.size) throw new Error('Enable at least one ECU');
+  for (const [key, on] of Object.entries(profile.faults ?? {})) {
+    if (typeof on !== 'boolean' || (on && (key !== 'engine_overheat' || !names.has('engine'))))
+      throw new Error('Unsupported profile fault. Use engine_overheat with an enabled engine.');
+  }
 }
 
 export interface FrameInfo {
@@ -52,7 +99,8 @@ export class SimulationRunner extends EventEmitter {
   private running: boolean = false;
   private frameCount: number = 0;
 
-  constructor() {
+  private deadline?: ReturnType<typeof setTimeout>;
+  constructor(private readonly options: { quiet?: boolean } = {}) {
     super();
   }
 
@@ -60,8 +108,11 @@ export class SimulationRunner extends EventEmitter {
    * Load profile from file
    */
   loadProfile(profilePath: string): VehicleProfile {
+    if (this.running) throw new Error('Stop the simulation before changing profiles');
     const content = fs.readFileSync(profilePath, 'utf-8');
-    this.profile = JSON.parse(content) as VehicleProfile;
+    const profile = JSON.parse(content) as VehicleProfile;
+    validateProfile(profile);
+    this.profile = profile;
     return this.profile;
   }
 
@@ -69,19 +120,13 @@ export class SimulationRunner extends EventEmitter {
    * Load built-in profile by name
    */
   loadBuiltinProfile(name: string): VehicleProfile {
-    // Use process.cwd() as base, vehicle-profiles should be relative to package
-    const profilesDir = path.resolve(process.cwd(), 'vehicle-profiles');
-    let profilePath = path.join(profilesDir, `${name}.json`);
-
-    // Fallback: try relative to this file's compiled location
-    if (!fs.existsSync(profilePath)) {
-      profilePath = path.resolve(__dirname, '../vehicle-profiles', `${name}.json`);
-    }
-
-    if (!fs.existsSync(profilePath)) {
-      throw new Error(`Profile not found: ${name}`);
-    }
-
+    const key = name.replace(/^vehicle\//, '');
+    if (!/^[a-z0-9-]+$/.test(key)) throw new Error('Invalid built-in profile name');
+    const profilePath = fileURLToPath(
+      new URL('../vehicle-profiles/' + key + '.json', import.meta.url)
+    );
+    if (!fs.existsSync(profilePath))
+      throw new Error('Unknown vehicle profile. Choose basic-truck, basic-car or overheat.');
     return this.loadProfile(profilePath);
   }
 
@@ -97,11 +142,21 @@ export class SimulationRunner extends EventEmitter {
       throw new Error('Simulation already running');
     }
 
+    validateProfile(this.profile);
     this.running = true;
+    try {
+      this.startSession(this.profile);
+    } catch (error) {
+      this.stop();
+      throw error;
+    }
+  }
+
+  private startSession(profile: VehicleProfile) {
     this.frameCount = 0;
 
     // Create CAN port
-    this.canPort = new VirtualCANPort(this.profile.bus.interface);
+    this.canPort = new VirtualCANPort(profile.bus.interface);
 
     // Setup frame monitoring
     this.canPort.onFrame((frame) => {
@@ -109,11 +164,12 @@ export class SimulationRunner extends EventEmitter {
     });
 
     // Create scheduler
-    const tickMs = this.profile.simulation?.tickMs || 10;
+    const tickMs = profile.simulation?.tickMs || 10;
     this.scheduler = new DeterministicScheduler(tickMs);
+    this.scheduler.on('error', (error) => this.emit('error', error));
 
     // Create ECUs
-    for (const ecuConfig of this.profile.ecus) {
+    for (const ecuConfig of profile.ecus) {
       if (ecuConfig.enabled === false) continue;
 
       // Create J1939 port for this ECU
@@ -121,11 +177,11 @@ export class SimulationRunner extends EventEmitter {
       this.j1939Ports.set(ecuConfig.name, j1939Port);
 
       // Create ECU based on name
-      let ecu: IECUSimulator | null = null;
+      let ecu: EngineECU | TransmissionECU | DiagnosticToolECU;
 
       switch (ecuConfig.name) {
         case 'engine':
-          ecu = new EngineECU(ecuConfig);
+          ecu = new EngineECU(ecuConfig, profile.faults?.engine_overheat);
           break;
         case 'transmission':
           ecu = new TransmissionECU(ecuConfig);
@@ -139,6 +195,7 @@ export class SimulationRunner extends EventEmitter {
       }
 
       if (ecu) {
+        ecu.on('error', (error) => this.emit('error', error));
         ecu.bindJ1939Port(j1939Port);
         this.ecus.set(ecuConfig.name, ecu);
         this.scheduler.register(ecu);
@@ -159,36 +216,38 @@ export class SimulationRunner extends EventEmitter {
     // Start scheduler
     this.scheduler.start();
 
+    const log = this.options.quiet ? () => {} : console.log;
     // Log startup
-    console.log('');
-    console.log('╔════════════════════════════════════════════════════════════╗');
-    console.log('║           EMBEDDED32 VEHICLE SIMULATION                    ║');
-    console.log('╚════════════════════════════════════════════════════════════╝');
-    console.log('');
-    console.log(`  Profile: ${this.profile.name}`);
-    console.log(`  CAN Interface: ${this.profile.bus.interface}`);
-    console.log(`  Bitrate: ${this.profile.bus.bitrate} bps`);
-    console.log('');
-    console.log('  ECUs Started:');
+    log('');
+    log('╔════════════════════════════════════════════════════════════╗');
+    log('║           EMBEDDED32 VEHICLE SIMULATION                    ║');
+    log('╚════════════════════════════════════════════════════════════╝');
+    log('');
+    log(`  Profile: ${profile.name}`);
+    log(`  CAN Interface: ${profile.bus.interface}`);
+    log(`  Bitrate: ${profile.bus.bitrate} bps`);
+    log('');
+    log('  ECUs Started:');
 
     for (const [name, ecu] of this.ecus) {
       const config = ecu.getConfig();
       const saHex = `0x${config.address.toString(16).toUpperCase().padStart(2, '0')}`;
-      console.log(`    ✓ ${name}: claimed SA=${saHex}`);
+      log(`    ✓ ${name}: configured SA=${saHex}`);
       this.emit('ecuStarted', name, config.address);
     }
 
-    console.log('');
-    console.log('  J1939 Traffic:');
-    console.log('  ─────────────────────────────────────────────────────────');
+    log('');
+    log('  J1939 Traffic:');
+    log('  ─────────────────────────────────────────────────────────');
 
-    this.emit('started', this.profile);
+    this.emit('started', profile);
+    if (!this.running) return;
 
     // Handle duration
-    if (this.profile.simulation?.durationMs && this.profile.simulation.durationMs > 0) {
-      setTimeout(() => {
+    if (profile.simulation?.durationMs && profile.simulation.durationMs > 0) {
+      this.deadline = setTimeout(() => {
         this.stop();
-      }, this.profile.simulation.durationMs);
+      }, profile.simulation.durationMs);
     }
   }
 
@@ -196,6 +255,7 @@ export class SimulationRunner extends EventEmitter {
    * Handle incoming CAN frame
    */
   private handleFrame(frame: any): void {
+    if (!frame.extended) return;
     this.frameCount++;
 
     const parsed = parseJ1939Id(frame.id);
@@ -203,25 +263,27 @@ export class SimulationRunner extends EventEmitter {
     const pgnName = pgnInfo?.name || 'Unknown';
 
     // Decode specific PGNs
-    let decoded: Record<string, any> = {};
+    let decoded: Record<string, string | number> = {};
 
     if (parsed.pgn === PGN.EEC1) {
-      const rpmRaw = frame.data[4] | (frame.data[5] << 8);
-      const torque = frame.data[3] - 125;
+      const rpm = decodeSPNValue(190, frame.data, 3);
+      const torque = decodeSPNValue(513, frame.data, 2);
       decoded = {
-        engineSpeed: (rpmRaw * 0.125).toFixed(1) + ' rpm',
-        torque: torque + '%',
+        engineSpeed: rpm.isValid ? rpm.value + ' rpm' : 'N/A',
+        torque: torque.isValid ? torque.value + '%' : 'N/A',
       };
     } else if (parsed.pgn === PGN.ET1) {
-      const coolant = frame.data[0] - 40;
-      decoded = {
-        coolantTemp: coolant + '°C',
-      };
+      const t = decodeSPNValue(110, frame.data);
+      decoded = { coolantTemp: t.isValid ? t.value + '°C' : 'N/A' };
     } else if (parsed.pgn === PGN.ETC1) {
-      const gear = frame.data[7] - 125;
-      decoded = {
-        gear: gear,
-      };
+      const rpm = decodeSPNValue(191, frame.data, 1);
+      decoded = { outputShaftSpeed: rpm.isValid ? rpm.value + ' rpm' : 'N/A' };
+    } else if (parsed.pgn === PGN.ETC2) {
+      const gear = decodeSPNValue(523, frame.data, 3);
+      decoded = { gear: gear.isValid ? gear.value : 'N/A' };
+    } else if (parsed.pgn === PGN_DM1) {
+      const dtc = decodeDiagnosticPayload(frame.data)?.dtcs[0];
+      if (dtc) decoded = { spn: dtc.spn, fmi: dtc.fmi, occurrences: dtc.oc };
     } else if (parsed.pgn === PGN.REQUEST) {
       const requestedPGN = frame.data[0] | (frame.data[1] << 8) | (frame.data[2] << 16);
       decoded = {
@@ -241,11 +303,11 @@ export class SimulationRunner extends EventEmitter {
         .map((b: number) => b.toString(16).toUpperCase().padStart(2, '0'))
         .join(' '),
       decoded,
-      timestamp: frame.timestamp || Date.now(),
+      timestamp: frame.timestamp ?? Date.now(),
     };
 
     // Print to console
-    this.printFrame(frameInfo);
+    if (!this.options.quiet) this.printFrame(frameInfo);
 
     this.emit('frame', frameInfo);
   }
@@ -278,6 +340,7 @@ export class SimulationRunner extends EventEmitter {
     if (!this.running) return;
 
     this.running = false;
+    clearTimeout(this.deadline);
 
     // Stop scheduler
     if (this.scheduler) {
@@ -289,14 +352,15 @@ export class SimulationRunner extends EventEmitter {
       this.canPort.close();
     }
 
+    const log = this.options.quiet ? () => {} : console.log;
     // Clear ECUs
     this.ecus.clear();
     this.j1939Ports.clear();
 
-    console.log('');
-    console.log('  ─────────────────────────────────────────────────────────');
-    console.log(`  Simulation stopped. Total frames: ${this.frameCount}`);
-    console.log('');
+    log('');
+    log('  ─────────────────────────────────────────────────────────');
+    log(`  Simulation stopped. Total frames: ${this.frameCount}`);
+    log('');
 
     this.emit('stopped');
   }

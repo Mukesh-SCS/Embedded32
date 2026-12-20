@@ -45,9 +45,9 @@ Programmatic import of `@embedded32/cli` is supported for embedding; most users 
 
 ## Runtime requirements
 
-- Node.js **18+**
+- Node.js **20.9+**
 - CommonJS bin entry (`embedded32`)
-- Pulls `@embedded32/supervisor`, `@embedded32/core`, bridge, ethernet, sim, etc. at **1.0.0**
+- Pulls `@embedded32/supervisor`, `@embedded32/core`, bridge, ethernet, sim, etc. at **2.0.0**
 
 ## Hardware requirements
 
@@ -73,7 +73,7 @@ CLI is Node-only. Demo may print dashboard URL (`localhost:5173`) when dashboard
 
 ## Version compatibility
 
-`@embedded32/cli@1.0.0` requires matching **1.0.0** workspace dependencies.
+`@embedded32/cli@2.0.0` requires matching **2.0.0** workspace dependencies.
 
 ## License
 

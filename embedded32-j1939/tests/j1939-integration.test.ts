@@ -41,7 +41,7 @@ describe('J1939 Full Stack Integration', () => {
   });
 
   it('should process DM1 messages', () => {
-    const dm1Data = [0x04, 0x1a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+    const dm1Data = [0x40, 255, 110, 0, 16, 1, 255, 255];
     const result = dm.processDM1(0x00, dm1Data);
 
     expect(result).toBeDefined();
@@ -49,7 +49,7 @@ describe('J1939 Full Stack Integration', () => {
   });
 
   it('should handle multiple diagnostic sessions', () => {
-    dm.processDM1(0x00, [0x04, 0x1a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]);
+    dm.processDM1(0x00, [0x40, 255, 110, 0, 16, 1, 255, 255]);
     dm.processDM1(0x01, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]);
 
     const summary = dm.getSummary();

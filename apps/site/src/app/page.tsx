@@ -21,13 +21,15 @@ export default function HomePage() {
       <section className={styles.hero} data-testid="home-hero">
         <div className={styles.heroGrid}>
           <div className={styles.heroCopy}>
-            <h1>UNDERSTAND THE BUS. CONTROL THE SYSTEM.</h1>
+            <h1>Learn vehicle networks one frame at a time.</h1>
             <p>
-              Embedded32 teaches CAN, SAE J1939, ECU simulation, and diagnostics without requiring
-              hardware first. Run synthetic traces in your browser, complete four classroom labs,
-              and explore ten open-source packages.
+              Run a simulated truck for free. Compare J1939 and OBD-II, try CAN arbitration, read a
+              sample VIN over UDS and ISO-TP, and explore LIN. No hardware or account required.
             </p>
             <div className={styles.heroActions}>
+              <BrutalButton variant="green" href="/vehicle-lab.html">
+                Open vehicle lab
+              </BrutalButton>
               <BrutalButton variant="yellow" href="/docs/getting-started">
                 Start learning
               </BrutalButton>
@@ -39,10 +41,19 @@ export default function HomePage() {
               </BrutalButton>
             </div>
           </div>
-          <div className={styles.diagram} aria-label="System diagram">
-            <div className={styles.diagramEcu}>ENGINE ECU ─┐</div>
-            <div className={styles.diagramEcu}>TRANS ECU ──┼── CAN BUS ── DIAGNOSTIC TOOL</div>
-            <div className={styles.diagramEcu}>DASH ECU ───┘</div>
+          <div className={styles.diagram}>
+            <strong>One engine speed, two encodings</strong>
+            <div className={styles.diagramEcu}>
+              <span>J1939 · SPN 190</span>
+              <b>E0 2E</b>
+              <span>12,000 × 0.125</span>
+            </div>
+            <div className={styles.diagramEcu}>
+              <span>OBD-II · PID 0C</span>
+              <b>17 70</b>
+              <span>6,000 ÷ 4</span>
+            </div>
+            <strong>Both read 1,500 rpm.</strong>
           </div>
         </div>
       </section>
@@ -127,9 +138,9 @@ export default function HomePage() {
 
         <SectionHeading>Package map</SectionHeading>
         <p className="lead">
-          Ten public <code>@embedded32/*</code> packages are maintained in this monorepo. npm
-          publishing requires maintainer approval - packages are source-available today via GitHub
-          and local install.
+          Ten public <code>@embedded32/*</code> packages are maintained in this monorepo. Find
+          released versions under the{' '}
+          <a href="https://www.npmjs.com/org/embedded32">@embedded32 npm scope</a>.
         </p>
         <ul className={styles.pkgList}>
           {packages.slice(0, 6).map((p) => (
@@ -159,7 +170,7 @@ export default function HomePage() {
         <p>MIT licensed. Contributions welcome via GitHub issues and pull requests.</p>
         <Link href="/contribute">How to contribute →</Link>
 
-        <SectionHeading>Honest maturity</SectionHeading>
+        <SectionHeading>Simulation limits</SectionHeading>
         <Callout variant="warning" title="Limitations">
           No SocketCAN in the browser. No WebSockets. No production transport-protocol compliance.
           J1939 coverage is a teaching subset. npm packages are not automatically published - see
@@ -173,10 +184,13 @@ export default function HomePage() {
 cd Embedded32
 npm ci
 npm run build
-npx tsx examples/j1939-basic.ts`}
+npx embedded32-tools simulate vehicle/overheat --duration 5`}
         />
 
         <div className={styles.finalCta}>
+          <BrutalButton variant="green" href="/vehicle-lab.html">
+            Open vehicle lab
+          </BrutalButton>
           <BrutalButton variant="yellow" href="/docs/getting-started">
             Start learning
           </BrutalButton>

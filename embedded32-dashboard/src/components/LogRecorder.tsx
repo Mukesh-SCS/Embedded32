@@ -1,81 +1,59 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useDashboard } from '../hooks/useDashboardState';
 
 const LogRecorder: React.FC = () => {
-  const { state } = useDashboard();
-  const [isRecording, setIsRecording] = useState(false);
-  const [recordedData, setRecordedData] = useState<any[]>([]);
-
-  const startRecording = () => {
-    setIsRecording(true);
-    setRecordedData([]);
-    console.log('Started recording J1939 log');
-  };
-
-  const stopRecording = () => {
-    setIsRecording(false);
-    console.log('Stopped recording. Total messages:', recordedData.length);
-  };
-
+  const { state, dispatch } = useDashboard();
+  const isRecording = state.recording?.active;
+  const frames = state.recording?.frames ?? [...state.canFrames].reverse();
+  const messages = state.recording?.messages ?? [...state.messages].reverse();
+  const startRecording = () => dispatch({ type: 'START_CAPTURE' });
+  const stopRecording = () => dispatch({ type: 'STOP_CAPTURE' });
+  function download(data: string, type: string, extension: string) {
+    const url = URL.createObjectURL(new Blob([data], { type }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'dashboard-' + Date.now() + '.' + extension;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   const downloadLog = () => {
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
-    const filename = `j1939_${timestamp}.json`;
-
-    const logData = {
-      metadata: {
-        recordedAt: new Date().toISOString(),
-        messageCount: state.messages.length,
-        canFrameCount: state.canFrames.length,
-        dm1FaultCount: state.dm1Faults.length,
-      },
-      messages: state.messages,
-      canFrames: state.canFrames,
-      dm1Faults: state.dm1Faults,
-    };
-
-    const blob = new Blob([JSON.stringify(logData, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
-
-    console.log('Downloaded log:', filename);
+    const rows = frames.map((f) => ({
+      timestampMs: Math.max(0, Math.round(f.timestamp - frames[0].timestamp)),
+      id: f.id.toString(16).toUpperCase().padStart(8, '0'),
+      data: f.data,
+      extended: true,
+    }));
+    download(
+      JSON.stringify({
+        format: 'embedded32-trace-v1',
+        source: 'synthetic',
+        scenario: 'dashboard',
+        description: 'Embedded32 dashboard simulation',
+        frames: rows,
+      }),
+      'application/json',
+      'json'
+    );
   };
-
   const exportCSV = () => {
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
-    const filename = `j1939_${timestamp}.csv`;
-
-    // Create CSV header
-    let csv = 'Timestamp,Type,PGN,SA,Priority,Name,SPN Values\n';
-
-    // Add data rows
-    state.messages.forEach((msg) => {
-      const spnValues = msg.parameters.spnValues
-        ? JSON.stringify(msg.parameters.spnValues).replace(/"/g, '""')
-        : '';
-      csv += `${new Date(msg.timestamp * 1000).toISOString()},`;
-      csv += `${msg.type},`;
-      csv += `${msg.pgn},`;
-      csv += `${msg.sa},`;
-      csv += `${msg.parameters.priority || ''},`;
-      csv += `${msg.parameters.name || ''},`;
-      csv += `"${spnValues}"\n`;
-    });
-
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
-
-    console.log('Exported CSV:', filename);
+    const quote = (v: unknown) => {
+      const s = String(v ?? '');
+      return '"' + (/^[=+\-@\t\r]/.test(s) ? "'" : '') + s.replace(/"/g, '""') + '"';
+    };
+    const lines = messages.map((msg) =>
+      [
+        new Date(msg.timestamp).toISOString(),
+        msg.pgn,
+        msg.sa,
+        msg.parameters.priority,
+        msg.parameters.name,
+        JSON.stringify(msg.parameters.spnValues),
+      ]
+        .map(quote)
+        .join(',')
+    );
+    download('Timestamp,PGN,SA,Priority,Name,SPN Values\n' + lines.join('\n'), 'text/csv', 'csv');
   };
-
   return (
     <section className="row">
       <div className="recording-card card">
@@ -88,7 +66,11 @@ const LogRecorder: React.FC = () => {
           style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}
         >
           {!isRecording ? (
-            <button onClick={startRecording} className="btn btn-primary">
+            <button
+              disabled={!state.connected}
+              onClick={startRecording}
+              className="btn btn-primary"
+            >
               ⏺ Start
             </button>
           ) : (
@@ -109,24 +91,24 @@ const LogRecorder: React.FC = () => {
 
           <button
             onClick={downloadLog}
-            disabled={state.messages.length === 0}
+            disabled={frames.length === 0}
             className="btn btn-outline"
-            style={{ opacity: state.messages.length === 0 ? 0.5 : 1 }}
+            style={{ opacity: messages.length === 0 ? 0.5 : 1 }}
           >
-            💾 JSON
+            Trace JSON
           </button>
 
           <button
             onClick={exportCSV}
-            disabled={state.messages.length === 0}
+            disabled={messages.length === 0}
             className="btn btn-outline"
-            style={{ opacity: state.messages.length === 0 ? 0.5 : 1 }}
+            style={{ opacity: messages.length === 0 ? 0.5 : 1 }}
           >
             📊 CSV
           </button>
 
           <div style={{ marginLeft: 'auto', fontSize: 11, color: '#6b7280' }}>
-            {state.messages.length} msgs
+            {messages.length} messages · latest 5,000 per recording
           </div>
         </div>
       </div>

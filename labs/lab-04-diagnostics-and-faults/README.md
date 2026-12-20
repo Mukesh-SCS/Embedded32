@@ -17,12 +17,12 @@
 
 ## Scenario
 
-The engine ECU (SA `0x00`) reports **coolant temperature above normal** (SPN 26, FMI 0). Your code simulates the DM1 frame bytes and processes them locally.
+The engine ECU (SA `0x00`) reports **coolant temperature above normal** (SPN 110, FMI 0). Your code simulates the DM1 frame bytes and processes them locally.
 
 ## Tasks
 
 1. Implement `buildCoolantFaultDm1()` in `starter/lab.ts`.
-2. Verify `LAB04_MIL=true` and `LAB04_DTC_SPN=26`.
+2. Verify `LAB04_MIL=true` and `LAB04_DTC_SPN=110`.
 3. Submit a diagnostic summary answering:
    - Which lamp is illuminated?
    - What parameter failed?

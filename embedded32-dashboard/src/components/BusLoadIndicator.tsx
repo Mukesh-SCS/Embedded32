@@ -11,12 +11,6 @@ const BusLoadIndicator: React.FC = () => {
     return '#ef4444';
   };
 
-  const getLoadStatus = () => {
-    if (busLoad < 50) return 'ok';
-    if (busLoad < 80) return 'warning';
-    return 'danger';
-  };
-
   return (
     <div className="card">
       <div className="card-header">

@@ -5,6 +5,31 @@ All notable changes to the Embedded32 platform will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Standalone offline lab with a simulated drive, overheat exercise, frame-by-frame explanations, five quizzes and a J1939 trace export.
+- Teaching helpers in `@embedded32/sim` for standard CAN arbitration, three OBD-II readings, a fixed UDS/ISO-TP VIN exchange and LIN parity and checksums.
+- Built-in `overheat` profile plus CLI capture, JSON replay, filtered monitors, CSV and loopback exercises.
+- Regression tests for real packed installs, classroom examples, malformed traces, multi-packet reassembly and mobile browser lessons.
+
+### Changed
+
+- The ten public npm packages target **2.0.0**. Upgrade them together. See [the migration guide](UPDATE.md) for breaking changes.
+- Previously mislabeled synthetic messages use proprietary PGNs. EEC1, ET1, ETC1, ETC2 and DM1 layouts changed. Recreate affected synthetic fixtures.
+- The CLI defaults to a simulated bus for the learning exercises. Monitoring a Linux interface requires naming it explicitly. The send exercise runs on an isolated virtual bus.
+- Invalid Classical CAN frames, conflicting ECU configurations and unsupported addressed long transfers now raise errors.
+
+### Fixed
+
+- Restored periodic runtime scheduling, fair task execution, timer cleanup and virtual CAN gateway loopback.
+- Repaired the dashboard bridge and recording controls. Corrected fault labels, zero-valued filters and timestamps.
+- Corrected engine speed, coolant, torque and gear decoding, diagnostic lamp offsets, DTC fields, source address zero and unavailable values.
+- Stopped invalid or incomplete transport sessions from producing false completed messages.
+- Fixed package-relative profile lookup, RPM selection, simulation stop/restart, browser replay timing and interference between trace decoding sessions.
+- Replaced example-only terminal monitors with real collection, applied declared filters and protected existing captures from overwrite.
+
 ## [1.0.1] - 2026-07-05
 
 ### Fixed

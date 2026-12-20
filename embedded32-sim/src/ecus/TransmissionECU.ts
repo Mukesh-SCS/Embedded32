@@ -6,7 +6,8 @@
  */
 
 import { IECUSimulator, ECUConfig, SimState } from '../interfaces/SimPort.js';
-import { IJ1939Port, PGN, J1939Message } from '@embedded32/j1939';
+import { IJ1939Port, PGN } from '@embedded32/j1939';
+import { encodeETC1, encodeETC2, decodeSPNValue } from '@embedded32/j1939';
 import { EventEmitter } from 'events';
 
 /**
@@ -40,7 +41,8 @@ export class TransmissionECU extends EventEmitter implements IECUSimulator {
   };
 
   // Gear ratios (simplified)
-  private gearRatios = [0, 4.0, 2.5, 1.8, 1.4, 1.1, 0.9, 0.75];
+  private gearRatios = [0, 4.0, 2.5, 1.8, 1.4, 1.1, 0.9, 0.75, 0.7, 0.65, 0.6, 0.55, 0.5];
+  private pendingShift?: { gear: number; remaining: number };
 
   constructor(config: ECUConfig) {
     super();
@@ -57,6 +59,11 @@ export class TransmissionECU extends EventEmitter implements IECUSimulator {
     this.j1939Port = port;
     this.j1939Port.setSourceAddress(this.config.address);
 
+    port.onPGN(PGN.EEC1, (msg) => {
+      const speed = decodeSPNValue(190, msg.data, 3);
+      if (speed.isValid) this.ecuState.inputShaftSpeed = speed.value;
+    });
+
     // Listen for requests
     this.j1939Port.on('request', (pgn: number, requesterSA: number) => {
       this.handleRequest(pgn, requesterSA);
@@ -69,9 +76,9 @@ export class TransmissionECU extends EventEmitter implements IECUSimulator {
   private async handleRequest(pgn: number, requesterSA: number): Promise<void> {
     if (!this.j1939Port) return;
 
-    if (pgn === PGN.ETC1) {
-      const data = this.buildETC1Data();
-      await this.j1939Port.sendPGN(PGN.ETC1, data, requesterSA);
+    if (pgn === PGN.ETC1 || pgn === PGN.ETC2) {
+      const data = pgn === PGN.ETC1 ? this.buildETC1Data() : encodeETC2(this.ecuState.gear);
+      await this.j1939Port.sendPGN(pgn, data, requesterSA);
       this.emit('responded', { pgn, requesterSA });
     }
   }
@@ -82,6 +89,8 @@ export class TransmissionECU extends EventEmitter implements IECUSimulator {
   }
 
   async stop(): Promise<void> {
+    this.pendingShift = undefined;
+    this.ecuState.shiftInProgress = false;
     this.state = SimState.STOPPED;
     this.emit('stopped');
   }
@@ -100,15 +109,23 @@ export class TransmissionECU extends EventEmitter implements IECUSimulator {
   }
 
   private updateState(deltaMs: number): void {
+    if (this.pendingShift && (this.pendingShift.remaining -= deltaMs) <= 0) {
+      this.ecuState.gear = this.pendingShift.gear;
+      this.pendingShift = undefined;
+      this.ecuState.shiftInProgress = false;
+      this.emit('gearChanged', this.ecuState.gear);
+    }
     // Calculate output speed based on gear ratio
     if (this.ecuState.gear > 0 && this.ecuState.gear < this.gearRatios.length) {
       const ratio = this.gearRatios[this.ecuState.gear];
       this.ecuState.outputShaftSpeed = this.ecuState.inputShaftSpeed / ratio;
-    }
+    } else
+      this.ecuState.outputShaftSpeed =
+        this.ecuState.gear === -1 ? this.ecuState.inputShaftSpeed / 4 : 0;
 
     // Oil temp slowly rises
     if (this.ecuState.oilTemp < 90) {
-      this.ecuState.oilTemp += 0.005;
+      this.ecuState.oilTemp = Math.min(90, this.ecuState.oilTemp + deltaMs * 0.0005);
     }
   }
 
@@ -118,6 +135,8 @@ export class TransmissionECU extends EventEmitter implements IECUSimulator {
     try {
       const data = this.buildETC1Data();
       await this.j1939Port.sendPGN(PGN.ETC1, data);
+      if (this.state !== SimState.RUNNING) return;
+      await this.j1939Port.sendPGN(PGN.ETC2, encodeETC2(this.ecuState.gear));
 
       this.emit('broadcast', {
         pgn: PGN.ETC1,
@@ -128,31 +147,8 @@ export class TransmissionECU extends EventEmitter implements IECUSimulator {
     }
   }
 
-  /**
-   * Build ETC1 data (PGN 61440)
-   *
-   * Byte 0-1: Input Shaft Speed (0.125 rpm/bit)
-   * Byte 2-3: Output Shaft Speed (0.125 rpm/bit)
-   * Byte 4: Percent Clutch Slip
-   * Byte 5: Engine/Transmission Torque Converter Ratio
-   * Byte 6: Selected Gear
-   * Byte 7: Current Gear
-   */
-  private buildETC1Data(): number[] {
-    const inputRaw = Math.round(this.ecuState.inputShaftSpeed / 0.125);
-    const outputRaw = Math.round(this.ecuState.outputShaftSpeed / 0.125);
-    const gearByte = this.ecuState.gear + 125; // Offset -125
-
-    return [
-      inputRaw & 0xff, // Byte 0: Input speed LSB
-      (inputRaw >> 8) & 0xff, // Byte 1: Input speed MSB
-      outputRaw & 0xff, // Byte 2: Output speed LSB
-      (outputRaw >> 8) & 0xff, // Byte 3: Output speed MSB
-      this.ecuState.clutchSlip, // Byte 4: Clutch slip
-      0xff, // Byte 5: Torque ratio
-      gearByte, // Byte 6: Selected gear
-      gearByte, // Byte 7: Current gear
-    ];
+  private buildETC1Data() {
+    return encodeETC1(this.ecuState.outputShaftSpeed);
   }
 
   getState(): SimState {
@@ -175,14 +171,10 @@ export class TransmissionECU extends EventEmitter implements IECUSimulator {
    * Shift to specified gear
    */
   shiftTo(gear: number): void {
-    if (gear >= -1 && gear <= 12) {
-      this.ecuState.shiftInProgress = true;
-      setTimeout(() => {
-        this.ecuState.gear = gear;
-        this.ecuState.shiftInProgress = false;
-        this.emit('gearChanged', gear);
-      }, 200);
-    }
+    if (!Number.isInteger(gear) || gear < -1 || gear > 12)
+      throw new RangeError('Gear must be -1 to 12');
+    this.pendingShift = { gear, remaining: 200 };
+    this.ecuState.shiftInProgress = true;
   }
 
   /**

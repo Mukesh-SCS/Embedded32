@@ -8,9 +8,10 @@
  * - Fluid Pressure: 0-500 kPa
  * - Shift Points & Timing
  *
- * Broadcasts PGN F003 (ETC1)
+ * Broadcasts PGN F000 (ETC1)
  */
 
+import { encodeETC1 } from '@embedded32/j1939';
 export enum GearPosition {
   Park = 0,
   Reverse = 1,
@@ -120,37 +121,10 @@ export class TransmissionSimulator {
   }
 
   /**
-   * Encode transmission state as J1939 ETC1 (PGN F003) frame
+   * Encode transmission state as J1939 ETC1 (PGN F000) frame
    */
   encodeETC1(): number[] {
-    const data = new Array(8).fill(0);
-
-    // Byte 0: Transmission Current Gear (bits 0-3)
-    data[0] = this.state.gearPosition & 0x0f;
-
-    // Byte 1-2: Output Shaft Speed (0.125 rpm/bit)
-    const outputSpeed = Math.round(this.state.outputShaftSpeed / 0.125);
-    data[1] = outputSpeed & 0xff;
-    data[2] = (outputSpeed >> 8) & 0xff;
-
-    // Byte 3-4: Input Shaft Speed (0.125 rpm/bit)
-    const inputSpeed = Math.round(this.state.inputShaftSpeed / 0.125);
-    data[3] = inputSpeed & 0xff;
-    data[4] = (inputSpeed >> 8) & 0xff;
-
-    // Byte 5: Transmission Fluid Pressure (5 kPa/bit)
-    data[5] = Math.round(this.state.fluidPressure / 5);
-
-    // Byte 6: Transmission Fluid Temperature (1°C/bit, offset -273)
-    data[6] = Math.round(this.state.fluidTemperature + 273) & 0xff;
-
-    // Byte 7: Status/Controls
-    let status = 0x00;
-    if (this.state.shiftInProgress) status |= 0x01;
-    if (this.state.torqueConverterLockup) status |= 0x02;
-    data[7] = status;
-
-    return data;
+    return encodeETC1(this.state.outputShaftSpeed);
   }
 
   /**

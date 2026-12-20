@@ -218,8 +218,11 @@ export const PGN = {
   /** Electronic Engine Controller 1 (61444) */
   EEC1: 0xf004,
 
-  /** Electronic Transmission Controller 1 (61443) */
-  ETC1: 0xf003,
+  /** Electronic Transmission Controller 1 (61440) */
+  ETC1: 0xf000,
+  ETC2: 0xf005,
+  EEC2: 0xf003,
+  CCVS1: 0xfef1,
 
   /** Engine Temperature 1 (65262) */
   ET1: 0xfeee,
@@ -233,10 +236,10 @@ export const PGN = {
   /** DM2 Previously Active DTCs (65227) */
   DM2: 0xfecb,
 
-  /** Engine Control Command - Proprietary B (61184) */
+  /** Engine Control Command - Proprietary A (61184) */
   ENGINE_CONTROL_CMD: 0xef00,
 
-  /** Proprietary Transmission Status (61440) */
+  /** @deprecated Alias for ETC1 */
   PROP_TRANS_STATUS: 0xf000,
 } as const;
 

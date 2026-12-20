@@ -9,9 +9,10 @@
  * - Air Intake Pressure
  * - Turbo Boost Pressure
  *
- * Broadcasts PGN F004 (EEC1) and F005 (EEC2)
+ * Broadcasts PGN F004 (EEC1) and FEEE (ET1)
  */
 
+import { encodeEEC1, encodeET1 } from '@embedded32/j1939';
 export interface EngineState {
   rpm: number;
   load: number;
@@ -218,57 +219,15 @@ export class EngineSimulator {
    * Encode engine state as J1939 EEC1 (PGN F004) frame
    */
   encodeEEC1(): number[] {
-    const data = new Array(8).fill(0);
-
-    // Byte 0-1: Engine Speed (0.125 rpm/bit)
-    const rpmValue = Math.round(this.state.rpm / 0.125);
-    data[0] = rpmValue & 0xff;
-    data[1] = (rpmValue >> 8) & 0xff;
-
-    // Byte 2: Engine Load (0.4% /bit)
-    data[2] = Math.round(this.state.load / 0.4);
-
-    // Byte 3: Engine Fuel Rate (0.05 L/h per bit)
-    data[3] = Math.round(this.state.fuelRate / 0.05);
-
-    // Byte 4: Coolant Temp (1°C/bit, offset -273)
-    data[4] = Math.round(this.state.coolantTemp + 273) & 0xff;
-
-    // Byte 5: Engine Request Torque (1% per bit)
-    data[5] = Math.round(this.state.torquePercent);
-
-    // Byte 6-7: Reserved
-    data[6] = 0xff;
-    data[7] = 0xff;
-
-    return data;
+    return encodeEEC1(this.state.rpm, this.state.torquePercent);
   }
 
-  /**
-   * Encode engine temperature as J1939 ET1 (PGN FEE9) frame
-   */
   encodeET1(): number[] {
-    const data = new Array(8).fill(0xff);
-
-    // Byte 0: Engine Coolant Temperature (1°C/bit, offset -40)
-    data[0] = Math.round(this.state.coolantTemp + 40) & 0xff;
-
-    // Byte 1: Fuel Temperature (1°C/bit, offset -40)
-    data[1] = Math.round(this.state.fuelTemp + 40) & 0xff;
-
-    // Byte 2: Engine Oil Temperature (1°C/bit, offset -273)
-    data[2] = Math.round(this.state.oilTemp + 273) & 0xff;
-
-    // Byte 3: Turbo Oil Temperature (1°C/bit, offset -273)
-    const turboOilTemp = this.state.oilTemp + 10; // Slightly hotter than engine oil
-    data[3] = Math.round(turboOilTemp + 273) & 0xff;
-
-    // Bytes 4-7: Reserved / Other temperatures
-    data[4] = 0xff;
-    data[5] = 0xff;
-    data[6] = 0xff;
-    data[7] = 0xff;
-
+    const data = encodeET1(this.state.coolantTemp);
+    data[1] = Math.round(this.state.fuelTemp + 40);
+    const oil = Math.round((this.state.oilTemp + 273) * 32);
+    data[2] = oil & 255;
+    data[3] = oil >> 8;
     return data;
   }
 

@@ -49,9 +49,37 @@ describe('Transport protocol edge cases', () => {
     expect(tp.addBAMPacket(pgn, 1, [1])).toBeNull();
   });
 
-  it('handles short BAM parse input without throwing', () => {
-    const short = parseBAM([1, 2, 3, 4, 5, 6, 7, 8]);
-    expect(short.messageLength).toBeGreaterThanOrEqual(0);
-    expect(short.numberOfPackets).toBe(3);
+  it('rejects incomplete and non-BAM payloads', () => {
+    expect(() => parseBAM([32, 16])).toThrow();
+    expect(() => parseBAM([16, 16, 0, 3, 255, 1, 240, 0])).toThrow();
   });
+});
+import { EnhancedJ1939TP, type ReassembledMessage } from '../src/tp/EnhancedTP.js';
+it('keeps two sources separate and never decodes acknowledgement bytes as data', () => {
+  const decoder = new EnhancedJ1939TP();
+  const events: ReassembledMessage[] = [];
+  decoder.on('onMessageComplete', (event: ReassembledMessage) => events.push(event));
+  try {
+    decoder.processControlMessage(0, [19, 10, 0, 2, 255, 0xca, 0xfe, 0], 0, 1);
+    expect(events).toHaveLength(0);
+    for (const sa of [0, 1]) {
+      decoder.processControlMessage(0, [32, 10, 0, 2, 255, 0xca, 0xfe, 0], sa, 255);
+      decoder.processDataFrame(0xfeca, 1, [sa, 2, 3, 4, 5, 6, 7], sa);
+    }
+    for (const sa of [1, 0])
+      decoder.processDataFrame(0xfeca, 2, [8, 9, sa, 255, 255, 255, 255], sa);
+    expect(events.map((e) => e.data)).toEqual([
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 1],
+      [0, 2, 3, 4, 5, 6, 7, 8, 9, 0],
+    ]);
+  } finally {
+    decoder.destroy();
+  }
+});
+it('keeps a truncated data packet from completing BAM', () => {
+  const t = new J1939TransportProtocol();
+  const s = t.startBAM(0xfeca, 10, 2);
+  expect(t.addBAMPacket(0xfeca, 1, [1])).toBeNull();
+  t.addBAMPacket(0xfeca, 2, [8, 9, 10, 255, 255, 255, 255]);
+  expect(s.complete).toBe(false);
 });

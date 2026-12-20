@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { BrutalButton } from '@/components/ui/BrutalButton';
 import { DemoClient } from './DemoClient';
 
 export const metadata: Metadata = {
@@ -18,6 +19,12 @@ export default function DemoPage() {
         <Link href="/packages/j1939">@embedded32/j1939</Link>.
       </p>
 
+      <p>
+        <BrutalButton variant="green" href="/vehicle-lab.html">
+          Open vehicle lab
+        </BrutalButton>{' '}
+        Export a J1939 trace there, then import it here.
+      </p>
       <DemoClient />
 
       <h2 style={{ marginTop: '2.5rem' }}>How this maps to the packages</h2>
@@ -38,10 +45,9 @@ export default function DemoPage() {
           </p>
         </article>
         <article className="card">
-          <h3>Run it for real (CLI)</h3>
+          <h3>Record a local simulation</h3>
           <pre>
-            <code>{`npx tsx examples/j1939-basic.ts
-npx embedded32-tools simulate vehicle/basic-truck`}</code>
+            <code>{`npx embedded32-tools simulate vehicle/overheat --duration 5 --out warning.json`}</code>
           </pre>
         </article>
       </div>

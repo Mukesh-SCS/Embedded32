@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { validateTraceInput, type Trace } from '@embedded32/demo';
+import { MAX_TRACE_BYTES, validateTraceInput, type Trace } from '@embedded32/demo';
 import styles from '../demo.module.css';
 
 type Props = {
@@ -35,7 +35,12 @@ export function TraceImport({ onImport, onClear }: Props) {
 
   const handleFile = (file: File | undefined) => {
     if (!file) return;
+    if (file.size > MAX_TRACE_BYTES) {
+      setError('Trace files must be 2 MiB or smaller.');
+      return;
+    }
     const reader = new FileReader();
+    reader.onerror = () => setError('Unable to read this trace file.');
     reader.onload = () => {
       const text = String(reader.result ?? '');
       setInput(text);

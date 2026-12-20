@@ -55,6 +55,7 @@ export class VehicleSimulator {
    * Start simulation
    */
   start() {
+    if (this.tickInterval) return;
     if (this.config.enabled.engine) {
       this.engine.start();
     }
@@ -80,6 +81,8 @@ export class VehicleSimulator {
   stop() {
     if (this.tickInterval) clearInterval(this.tickInterval);
     if (this.broadcastInterval) clearInterval(this.broadcastInterval);
+    this.tickInterval = null;
+    this.broadcastInterval = null;
 
     if (this.config.enabled.engine) {
       this.engine.stop();
@@ -132,8 +135,6 @@ export class VehicleSimulator {
 
     // Engine ECU (Source Address 0x00)
     if (this.config.enabled.engine) {
-      const engineState = this.engine.getState();
-
       // PGN F004 - Electronic Engine Controller 1
       messages.push({
         pgn: 0xf004,
@@ -142,9 +143,9 @@ export class VehicleSimulator {
         data: this.engine.encodeEEC1(),
       });
 
-      // PGN FEE9 - Engine Temperature 1
+      // PGN FEEE - Engine Temperature 1
       messages.push({
-        pgn: 0xfee9,
+        pgn: 0xfeee,
         name: 'Engine Temperature 1 (ET1)',
         sa: 0x00,
         data: this.engine.encodeET1(),
@@ -161,28 +162,26 @@ export class VehicleSimulator {
 
     // Transmission ECU (Source Address 0x03)
     if (this.config.enabled.transmission) {
-      const transState = this.transmission.getState();
-
-      // PGN F003 - Electronic Transmission Controller 1
+      // PGN F000 - Electronic Transmission Controller 1
       messages.push({
-        pgn: 0xf003,
+        pgn: 0xf000,
         name: 'Electronic Transmission Controller 1 (ETC1)',
         sa: 0x03,
         data: this.transmission.encodeETC1(),
       });
 
-      // PGN F00C - Transmission Fluids
+      // Proprietary B teaching payload
       messages.push({
-        pgn: 0xf00c,
-        name: 'Transmission Fluids (TF)',
+        pgn: 0xff10,
+        name: 'Transmission fluids (simulation)',
         sa: 0x03,
         data: this.transmission.encodeTF(),
       });
 
-      // PGN FE6C - Transmission Control 1
+      // Proprietary B teaching payload
       messages.push({
-        pgn: 0xfe6c,
-        name: 'Transmission Control 1 (TC1)',
+        pgn: 0xff11,
+        name: 'Transmission control (simulation)',
         sa: 0x03,
         data: this.transmission.encodeTC1(),
       });
@@ -190,18 +189,18 @@ export class VehicleSimulator {
 
     // Brake ECU (Source Address 0x0B - typical for brake controller)
     if (this.config.enabled.brakes) {
-      // PGN FEEE - Anti-lock Braking System
+      // Proprietary B teaching payload
       messages.push({
-        pgn: 0xfeee,
-        name: 'Anti-lock Braking System (ABS)',
+        pgn: 0xff12,
+        name: 'ABS (simulation)',
         sa: 0x0b,
         data: this.brakes.encodeABS(),
       });
 
-      // PGN FEAE - Air Suspension Control 2 (includes brake pressure)
+      // Proprietary B teaching payload
       messages.push({
-        pgn: 0xfeae,
-        name: 'Air Suspension Control 2 / Brake Pressure',
+        pgn: 0xff13,
+        name: 'Brake pressure (simulation)',
         sa: 0x0b,
         data: this.brakes.encodeBrakePressure(),
       });
@@ -209,26 +208,26 @@ export class VehicleSimulator {
 
     // Aftertreatment ECU (Source Address 0x0F - typical for emissions controller)
     if (this.config.enabled.aftertreatment) {
-      // PGN FEDF - DEF Tank Level
+      // Proprietary B teaching payload
       messages.push({
-        pgn: 0xfedf,
-        name: 'Aftertreatment 1 Diesel Exhaust Fluid Tank 1 (AT1T1)',
+        pgn: 0xff14,
+        name: 'DEF tank (simulation)',
         sa: 0x0f,
         data: this.aftertreatment.encodeDEFLevel(),
       });
 
-      // PGN FEEF - NOx Levels / EGR
+      // Proprietary B teaching payload
       messages.push({
-        pgn: 0xfeef,
-        name: 'Engine Exhaust Gas Recirculation 1 (EGR1)',
+        pgn: 0xff15,
+        name: 'NOx (simulation)',
         sa: 0x0f,
         data: this.aftertreatment.encodeNOx(),
       });
 
-      // PGN FEE5 - DPF Status
+      // Proprietary B teaching payload
       messages.push({
-        pgn: 0xfee5,
-        name: 'Aftertreatment 1 Diesel Particulate Filter Control (A1DPFC)',
+        pgn: 0xff16,
+        name: 'DPF status (simulation)',
         sa: 0x0f,
         data: this.aftertreatment.encodeDPFStatus(),
       });
@@ -257,7 +256,14 @@ export class VehicleSimulator {
     if (this.config.scenario) {
       this.config.scenario = undefined;
     }
-    // Would need to implement manual control scenario
+    if (!Number.isFinite(rpm) || rpm < 0 || rpm > 8000)
+      throw new RangeError('RPM must be between 0 and 8000');
+    this.engine.loadScenario({
+      name: 'manual',
+      duration: Infinity,
+      targetRpm: () => rpm,
+      targetLoad: () => 30,
+    });
   }
 
   /**
@@ -310,3 +316,4 @@ export { EngineECU } from './ecus/EngineECU.js';
 export { TransmissionECU } from './ecus/TransmissionECU.js';
 export { DiagnosticToolECU } from './ecus/DiagnosticToolECU.js';
 export { SimulationRunner } from './SimulationRunner.js';
+export * from './lab.js';

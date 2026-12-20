@@ -64,23 +64,7 @@ export class J1939GatewayModule extends BaseModule {
     this.log('J1939 Gateway started');
 
     // J1939 -> CAN
-    this.bus.subscribe('j1939.tx', (msg: any) => {
-      const payload: J1939TxPayload = msg.payload;
-      if (!payload || typeof payload.pgn !== 'number' || !Array.isArray(payload.data)) {
-        this.log('Invalid j1939.tx payload');
-        return;
-      }
-
-      const canId = buildJ1939CanId(payload);
-      const frame: CANFrame = {
-        id: canId,
-        data: payload.data,
-        extended: true,
-      };
-
-      this.log(`TX J1939 PGN ${payload.pgn.toString(16)} -> CAN ID 0x${canId.toString(16)}`);
-      this.can!.send(frame);
-    });
+    this.bus.subscribe('j1939.tx', this.transmit);
 
     // CAN -> J1939 (very simplified – no full decode yet)
     this.can.onMessage((frame: CANFrame) => {
@@ -92,7 +76,25 @@ export class J1939GatewayModule extends BaseModule {
     });
   }
 
+  private readonly transmit = (msg: any) => {
+    const payload: J1939TxPayload = msg.payload;
+    if (!payload || typeof payload.pgn !== 'number' || !Array.isArray(payload.data)) {
+      this.log('Invalid j1939.tx payload');
+      return;
+    }
+
+    const canId = buildJ1939CanId(payload);
+    const frame: CANFrame = {
+      id: canId,
+      data: payload.data,
+      extended: true,
+    };
+
+    this.log(`TX J1939 PGN ${payload.pgn.toString(16)} -> CAN ID 0x${canId.toString(16)}`);
+    this.can!.send(frame);
+  };
   onStop() {
+    this.bus.unsubscribe('j1939.tx', this.transmit);
     this.log('J1939 Gateway stopped');
     if (this.can) {
       this.can.close();
