@@ -713,10 +713,598 @@ label {
       </footer>
     </main>
     <script>
-      (function(){"use strict";function L({priority:e=3,pgn:t,sa:n=128,da:a=255}){const o=t>>16&3,r=t>>8&255;let s=a;return r>=240&&(s=t&255),((e&7)<<26|o<<24|(r&255)<<16|(s&255)<<8|n&255)>>>0}function N(e,t,n,a){if(!Number.isFinite(e)||e<0||e*t>n)throw new RangeError(`Out of range: ${a}`);return Math.round(e*t)}function q(e,t){const n=N(e,8,64255,"rpm");return[255,255,t===void 0?255:N(t+125,1,250,"torque"),n&255,n>>8,255,255,255]}function V(e){return[N(e+40,1,250,"coolant"),255,255,255,255,255,255,255]}function O(e){const t=N(e,256,64255,"wheel speed");return[255,t&255,t>>8,255,255,255,255,255]}function J(e,t,n=1){for(const[a,o]of[[e,524287],[t,31],[n,127]])if(!Number.isInteger(a)||a<0||a>o)throw new RangeError("Invalid DTC field");return[4,255,e&255,e>>8&255,e>>11&224|t,n,255,255]}function y(e,t,n,a){if(!Number.isInteger(e)||e<t||e>n)throw new RangeError(`${a} must be an integer from ${t} to ${n}`)}function B({rpm:e,speed:t,coolant:n}){y(e,0,8e3,"Engine speed"),y(t,0,250,"Vehicle speed"),y(n,-40,210,"Coolant temperature")}function C(e,t){return{id:e,extended:!1,data:[...t,...Array(8-t.length).fill(0)]}}function F(e){B(e);const t=(n,a,o=6)=>({id:L({priority:o,pgn:n,sa:0}),extended:!0,data:a});return[t(61444,q(e.rpm),3),t(65265,O(e.speed)),t(65262,V(e.coolant)),t(65226,e.coolant>=105?J(110,16):[0,255,0,0,0,0,255,255])]}function z(e,t){B(e);const n=e.rpm*4,a=t===12?[n>>8,n&255]:t===13?[e.speed]:t===5?[e.coolant+40]:null;if(!a)throw new RangeError("Choose PID 0C, 0D or 05");return[C(2015,[2,1,t]),C(2024,[a.length+2,65,t,...a])]}function H(e){const{data:t,id:n,extended:a}=e;return a||!Number.isInteger(n)||n<2024||n>2031||t.length>8||t.length<4||Array.from(t).some(o=>!Number.isInteger(o)||o<0||o>255)||t[1]!==65||t.length<=t[0]?null:t[2]===12&&t[0]===4?{pid:12,value:(t[3]*256+t[4])/4,unit:"rpm"}:t[2]===13&&t[0]===3?{pid:13,value:t[3],unit:"km/h"}:t[2]===5&&t[0]===3?{pid:5,value:t[3]-40,unit:"°C"}:null}function W(e,t){y(e,0,2047,"ID A"),y(t,0,2047,"ID B");const n=e^t;return n===0?{winner:null,decidingBit:null}:{winner:Math.min(e,t),decidingBit:31-Math.clz32(n)}}function j(e,t,n=!0){y(e,0,59,"LIN unconditional ID"),y(t.length,1,8,"LIN size");const a=d=>e>>d&1,o=a(0)^a(1)^a(2)^a(4),r=1^a(1)^a(3)^a(4)^a(5),s=e|o<<6|r<<7;let l=n?s:0;for(const d of t)y(d,0,255,"LIN data byte"),l+=d,l>=256&&(l-=255);return{id:e,pid:s,p0:o,p1:r,data:[...t],checksum:255-l}}function G(e="TEST1234567890123"){if(!/^[A-HJ-NPR-Z0-9]{17}$/.test(e))throw new RangeError("Use 17 VIN characters (uppercase letters except I, O, Q and digits)");const t=[98,241,144,...Array.from(e,n=>n.charCodeAt(0))];return[C(2016,[3,34,241,144]),C(2024,[16,t.length,...t.slice(0,6)]),C(2016,[48,0,0]),C(2024,[33,...t.slice(6,13)]),C(2024,[34,...t.slice(13)])]}const i=e=>document.getElementById(e),p=e=>i(e),c=(e,t)=>{const n=i(e);n.textContent!==String(t)&&(n.textContent=String(t))},u=(e,t=2)=>e.toString(16).toUpperCase().padStart(t,"0"),$=e=>e.toString(2).padStart(11,"0");function k(e,t,n){const a=document.createElement("button");return a.textContent=t,a.onclick=n,i(e).append(a),a}const K=["J1939","CAN arbitration","OBD-II","UDS / ISO-TP","LIN"],U=[["Truck broadcasts","An electronic control unit (ECU) broadcasts readings using a 29-bit CAN ID. Pick a message to decode its highlighted bytes."],["Which message goes first?","Two nodes start sending 11-bit CAN data frames together. Change either identifier to see where one node loses arbitration."],["Ask for a reading","Unlike a periodic broadcast, this exchange starts with a scan tool request. Pick a parameter ID (PID) to see both messages."],["Read a virtual VIN","A vehicle identification number needs more than one Classical CAN frame. Follow the five messages in order."],["Cabin fan on a LIN bus","A controller schedules a response from a cabin fan. Change its setting and compare the two checksum methods."]],Q=[["Which J1939 signal reports engine speed?",["SPN 110","SPN 190","SPN 84"],1,"SPN 190 is crankshaft speed. SPN 110 is coolant and SPN 84 is wheel-based speed."],["Which 11-bit ID wins if both start together?",["0x320","0x120","Both"],1,"A dominant zero beats a recessive one at the first different bit."],["What RPM do OBD-II data bytes 17 70 represent?",["600","6,000","1,500"],2,"Hex 1770 equals 6,000. Divide by four to get 1,500 rpm."],["What follows the first frame in this VIN exchange?",["Flow control","Another request","VIN complete"],0,"The receiver grants permission to continue with a flow control frame."],["What does the enhanced checksum also cover?",["Break","Protected ID","Sync byte"],1,"The enhanced method includes the protected identifier before the data."]];let f=0,w=0,m=12,g=0,D;const R=new Set,P=()=>({rpm:+p("rpm").value,speed:+p("speed").value,coolant:+p("coolant").value}),E=e=>u(e.id,e.extended?8:3);function Y(e){const[t,n,a,o]=F(e),r=o.data[2]!==0,s=(l,d,h,A,te,ne,ae,oe)=>({id:E(l),label:d,value:h,bytes:l.data,marks:A,result:te,math:ne,explain:ae,topic:`PGN ${l.id>>8&65535} · ${oe} · SOURCE 00`});return[s(t,"EEC1 · Engine",e.rpm+" rpm",[3,4],"Engine speed",`(${t.data[3]} + ${t.data[4]} × 256) × 0.125 = ${e.rpm} rpm`,`Bytes 4 and 5 store the low byte first. Read ${u(t.data[3])} ${u(t.data[4])} as 0x${u(e.rpm*8,4)}. Each count adds 0.125 rpm. Compare this reading with PID 0C in OBD-II.`,"SPN 190"),s(n,"CCVS1 · Road",e.speed+" km/h",[1,2],"Wheel-based speed",`(${n.data[1]} + ${n.data[2]} × 256) ÷ 256 = ${e.speed} km/h`,"The first highlighted byte holds fractions of a km/h. This slider uses whole numbers, so that byte stays at zero.","SPN 84"),s(a,"ET1 · Coolant",e.coolant+" °C",[0],"Coolant temperature",`${a.data[0]} − 40 = ${e.coolant} °C`,"The offset lets one unsigned byte represent temperatures below zero. Try 105 °C, then inspect the DM1 message.","SPN 110"),s(o,"DM1 · Faults",r?"1 active":"Clear",[0,2,3,4,5],r?"High coolant temperature":"No active codes",r?"SPN 110  ·  FMI 16  ·  Count 1":"00 00 00 00  →  no active DTC",r?"Byte 1 turns on the amber lamp. Bytes 3 to 6 describe a trouble code. FMI 16 means moderately above normal. This lab uses 105 °C as its example threshold.":"Raise coolant to 105 °C to trigger a simulated diagnostic trouble code (DTC). The first two bytes describe lamps. The last two FF bytes are padding.",r?"SPN 110":"DM1")]}function Z(e){const[t,n]=z(e,m),a=H(n),o=m===12?"Engine speed":m===13?"Vehicle speed":"Coolant temperature",r=a.value+" "+a.unit,s=m===12?`(${n.data[3]} × 256 + ${n.data[4]}) ÷ 4`:m===5?`${n.data[3]} − 40`:String(n.data[3]);return[{id:E(t),label:"Scan tool",value:"Request",bytes:t.data,marks:[1,2],topic:"FUNCTIONAL REQUEST · 11-BIT CAN",result:"Request "+o.toLowerCase(),math:`02 = 2 bytes   01 = current data   ${u(m)} = PID`,explain:"The first byte counts the service and PID. Trailing zeros pad the single frame. Select the reply below the request."},{id:E(n),label:"Engine ECU",value:r,bytes:n.data,marks:m===12?[3,4]:[3],topic:`SERVICE 41 · PID ${u(m)} · 11-BIT CAN`,result:o,math:`${s} = ${r}`,explain:m===12?"Here the high byte comes first. Compare this reply with J1939 EEC1 at the same engine speed. The scale and byte order both change.":"41 is the positive response to service 01. The next byte echoes the PID, followed by the requested reading."}]}function _(){const e=+p("nodeA").value,t=+p("nodeB").value,{winner:n,decidingBit:a}=W(e,t);return[e,t].map((o,r)=>({id:u(o,3),label:"Node "+(r?"B":"A"),value:n===null?"Tie":n===o?"Wins":"Waits",bytes:Array.from($(o),Number),marks:a===null?[]:[10-a],result:n===null?"Equal identifiers":`0x${u(n,3)} wins arbitration`,topic:"STANDARD CAN · IDENTIFIER BITS",math:`A  ${$(e)}  (${e})
-B  ${$(t)}  (${t})`,explain:a===null?"Identical identifiers do not decide arbitration. Differing data later in the frame can cause an error.":`Bit ${a} is the first mismatch, reading from bit 10 down to 0. A zero dominates a one. The losing node stops and retries when the bus is idle.`}))}function X(){const e="TEST1234567890123",t=[["Request","Read VIN",[1,2,3],"22 F1 90","Service 22 reads a data identifier. F190 selects the simulated VIN."],["First frame","20 bytes",[0,1,2,3,4],"0x014 = 20 bytes","The 20 bytes are the service response 62, identifier F190 and 17 VIN characters. Only three characters fit in this first frame."],["Flow control","Continue",[0,1,2],"30 00 00","The tester allows the ECU to continue without another block limit or extra separation delay."],["Consecutive 1","7 bytes",[0],"21 → sequence 1","Seven more VIN characters arrive. The first nibble 2 marks a consecutive frame."],["Consecutive 2","7 bytes",[0],"22 → sequence 2","The last seven characters complete the 17-character sample. The VIN is synthetic."]];return G(e).map((n,a)=>{const[o,r,s,l,d]=t[a],h=[0,3,3,10,17][a];return{id:E(n),label:o,value:r,marks:s,bytes:n.data,result:o,topic:`MESSAGE ${a+1} / 5 · ${n.id===2016?"TESTER":"ECU"}`,math:l+`
-VIN  `+e.slice(0,h)+"·".repeat(17-h),explain:d}})}function ee(){const e=+p("fan").value,t=p("enhanced").checked,n=j(18,[e,e?1:0],t),a=(t?n.pid:0)+e+n.data[1];return[{id:"PID "+u(n.pid),label:"Fan command",value:e+"%",marks:[1,4],bytes:[85,n.pid,...n.data,n.checksum],result:t?"Enhanced checksum":"Classic checksum",topic:"SYNC · PID · DATA × 2 · CHECKSUM",math:`ID 12 → P0 ${n.p0}, P1 ${n.p1} → PID ${u(n.pid)}
-255 − ${a>255?a-255:a} = ${n.checksum} (0x${u(n.checksum)})`,explain:`After the break, 55 synchronizes nodes. This lab defines two data bytes for fan percentage and enable. Add ${t?"the protected ID and ":""}both data bytes and subtract 255 on carry. Invert that sum for the checksum.`}]}function I(){const e=P();c("rpmDisplay",e.rpm.toLocaleString("en-US")),c("speedDisplay",e.speed),c("tempDisplay",e.coolant),c("r",e.rpm+" rpm"),c("s",e.speed+" km/h"),c("c",e.coolant+" °C"),c("health",e.coolant>=105?"Fault":"Normal"),i("health").classList.toggle("warn",e.coolant>=105),c("hot",e.coolant>=105?"Clear overheat":"Simulate overheat"),c("elapsed",g.toFixed(1)+" s"),i("meter").style.setProperty("--percent",e.rpm/35+"%"),i("road").setAttribute("stroke-dashoffset",String(-g*90));const t=f===0?Y(e):f===1?_():f===2?Z(e):f===3?X():ee();i("frames").children.length!==t.length&&(i("frames").replaceChildren(),t.forEach((a,o)=>{const r=k("frames","",()=>{w=o,I()});for(const s of["code","span","strong"])r.append(document.createElement(s))})),t.forEach(({id:a,label:o,value:r},s)=>{const l=i("frames").children[s];l.setAttribute("aria-pressed",String(s===w)),[a,o,r].forEach((d,h)=>{l.children[h].textContent!==d&&(l.children[h].textContent=d)})});const n=t[w];c("topic",n.topic),c("result",n.result),c("math",n.math),c("explain",n.explain),i("bytes").replaceChildren(...n.bytes.map((a,o)=>{const r=document.createElement("div");r.className="byte"+(n.marks.includes(o)?" active":"");const s=document.createElement("small");return s.textContent=f===1?"b"+(10-o):String(o+1),r.append(s,f===1?String(a):u(a)),r.title="Decimal "+a,r}))}function T(e){if(f=e,w=e===2?1:0,Array.from(i("protocols").children).forEach((s,l)=>s.setAttribute("aria-pressed",String(l===e))),c("lesson",U[e][0]),c("guide",U[e][1]),i("choices").replaceChildren(),i("frames").replaceChildren(),f===1)i("choices").innerHTML='<label>Node A (dec)<input type="range" id="nodeA" min="0" max="2047" value="288"></label><label>Node B (dec)<input type="range" id="nodeB" min="0" max="2047" value="304"></label>';else if(f===2)for(const[s,l]of[[12,"0C · RPM"],[13,"0D · Speed"],[5,"05 · Coolant"]]){const d=k("choices",l,()=>{m=s,w=1;for(const h of i("choices").children)h.setAttribute("aria-pressed",String(h===d));I()});d.setAttribute("aria-pressed",String(s===m))}else f===4&&(i("choices").innerHTML='<label>Fan level<input type="range" id="fan" min="0" max="100" value="40"></label><label><input type="checkbox" id="enhanced" checked> Enhanced</label>');const[t,n,a,o]=Q[e],r=()=>c("score",`QUICK CHECK   /   ${R.size} OF 5 SOLVED`);c("question",t),r(),c("feedback",R.has(e)?o:""),i("answers").replaceChildren(),n.forEach((s,l)=>{const d=k("answers",s,()=>{const h=l===a;h&&R.add(e),c("feedback",h?"Correct. "+o:"Try again. Check the worked example above.");for(const A of i("answers").children)A.setAttribute("aria-pressed",String(h&&d===A));r()})}),I()}K.forEach((e,t)=>k("protocols",e,()=>T(t))),i("choices").oninput=I;const b=[];function M(){const e=b.length?b[b.length-1].timestampMs+247:0;F(P()).forEach((t,n)=>b.push({timestampMs:e+n,id:E(t),extended:t.extended,data:t.data})),b.length>4800&&b.splice(0,4)}let S=!1;function v(e=!1){S=e,clearInterval(D),D=void 0,i("play").classList.remove("running"),c("play",S?"Resume":"Run drive"),c("state",S?"PAUSED":"MANUAL")}function x(e,t,n){p("rpm").value=String(e),p("speed").value=String(t),p("coolant").value=String(n),M(),I()}for(const e of["rpm","speed","coolant"])p(e).oninput=()=>{v(),M(),I()};i("reset").onclick=()=>{v(),g=0,b.length=0,m=12,x(1500,72,90),T(0),c("notice","")},i("play").onclick=()=>{if(D!==void 0){v(!0);return}S||(g=0,b.length=0,x(750,0,78)),S=!1,i("play").classList.add("running"),c("play","Pause"),c("state","DRIVING"),D=window.setInterval(()=>{g+=.25;const e=Math.min(1,g/7,Math.max(0,(20-g)/6));x(Math.round((750+e*1500)/25)*25,Math.round(e*90),Math.round(78+g*.8)),g>=20&&(v(),c("state","FINISHED"))},250)},i("hot").onclick=()=>{v();const e=P();x(e.rpm,e.speed,e.coolant>=105?90:112),T(0),w=3,I()},i("save").title="Download J1939 samples in the Embedded32 trace format",i("save").onclick=()=>{const e=b.map(o=>({...o,timestampMs:o.timestampMs-b[0].timestampMs})),t={format:"embedded32-trace-v1",source:"synthetic",scenario:"vehicle-lab",description:"J1939 snapshots on a synthetic 250 ms timeline",frames:e},n=document.createElement("a"),a=URL.createObjectURL(new Blob([JSON.stringify(t)],{type:"application/json"}));n.href=a,n.download="Embedded32-J1939.json",document.body.append(n),n.click(),n.remove(),setTimeout(()=>URL.revokeObjectURL(a),1e3),c("notice",`Exported ${e.length} J1939 frames for the Embedded32 trace player. Only the latest 1,200 snapshots are kept.`)},T(0),M()})();
+      (function() {
+  "use strict";
+  function buildJ1939Id({
+    priority = 3,
+    pgn,
+    sa = 128,
+    da = 255
+  }) {
+    const pages = pgn >> 16 & 3;
+    const pf = pgn >> 8 & 255;
+    let ps = da;
+    if (pf >= 240) {
+      ps = pgn & 255;
+    }
+    const id = (priority & 7) << 26 | pages << 24 | (pf & 255) << 16 | (ps & 255) << 8 | sa & 255;
+    return id >>> 0;
+  }
+  function scaled(value, factor, max, field) {
+    if (!Number.isFinite(value) || value < 0 || value * factor > max) {
+      throw new RangeError(`Out of range: ${field}`);
+    }
+    return Math.round(value * factor);
+  }
+  function encodeEEC1(rpm, torquePercent) {
+    const raw = scaled(rpm, 8, 64255, "rpm");
+    const torque = torquePercent === void 0 ? 255 : scaled(torquePercent + 125, 1, 250, "torque");
+    return [255, 255, torque, raw & 255, raw >> 8, 255, 255, 255];
+  }
+  function encodeET1(celsius) {
+    return [scaled(celsius + 40, 1, 250, "coolant"), 255, 255, 255, 255, 255, 255, 255];
+  }
+  function encodeCCVS1(kmh) {
+    const raw = scaled(kmh, 256, 64255, "wheel speed");
+    return [255, raw & 255, raw >> 8, 255, 255, 255, 255, 255];
+  }
+  function encodeDM1(spn, fmi, count = 1) {
+    for (const [value, max] of [
+      [spn, 524287],
+      [fmi, 31],
+      [count, 127]
+    ]) {
+      if (!Number.isInteger(value) || value < 0 || value > max)
+        throw new RangeError("Invalid DTC field");
+    }
+    return [4, 255, spn & 255, spn >> 8 & 255, spn >> 11 & 224 | fmi, count, 255, 255];
+  }
+  function integer(n, min, max, label) {
+    if (!Number.isInteger(n) || n < min || n > max)
+      throw new RangeError(`${label} must be an integer from ${min} to ${max}`);
+  }
+  function readings({ rpm, speed, coolant }) {
+    integer(rpm, 0, 8e3, "Engine speed");
+    integer(speed, 0, 250, "Vehicle speed");
+    integer(coolant, -40, 210, "Coolant temperature");
+  }
+  function standard(id, data) {
+    return { id, extended: false, data: [...data, ...Array(8 - data.length).fill(0)] };
+  }
+  function j1939Sample(sample) {
+    readings(sample);
+    const packet = (pgn, data, priority = 6) => ({
+      id: buildJ1939Id({ priority, pgn, sa: 0 }),
+      extended: true,
+      data
+    });
+    return [
+      packet(61444, encodeEEC1(sample.rpm), 3),
+      packet(65265, encodeCCVS1(sample.speed)),
+      packet(65262, encodeET1(sample.coolant)),
+      packet(65226, sample.coolant >= 105 ? encodeDM1(110, 16) : [0, 255, 0, 0, 0, 0, 255, 255])
+    ];
+  }
+  function obdExchange(sample, pid2) {
+    readings(sample);
+    const raw = sample.rpm * 4;
+    const payload = pid2 === 12 ? [raw >> 8, raw & 255] : pid2 === 13 ? [sample.speed] : pid2 === 5 ? [sample.coolant + 40] : null;
+    if (!payload)
+      throw new RangeError("Choose PID 0C, 0D or 05");
+    return [
+      standard(2015, [2, 1, pid2]),
+      standard(2024, [payload.length + 2, 65, pid2, ...payload])
+    ];
+  }
+  function decodeObdReply(frame) {
+    const { data: d, id, extended } = frame;
+    if (extended || !Number.isInteger(id) || id < 2024 || id > 2031 || d.length > 8 || d.length < 4 || Array.from(d).some((b) => !Number.isInteger(b) || b < 0 || b > 255) || d[1] !== 65 || d.length <= d[0])
+      return null;
+    if (d[2] === 12 && d[0] === 4)
+      return { pid: 12, value: (d[3] * 256 + d[4]) / 4, unit: "rpm" };
+    if (d[2] === 13 && d[0] === 3)
+      return { pid: 13, value: d[3], unit: "km/h" };
+    if (d[2] === 5 && d[0] === 3)
+      return { pid: 5, value: d[3] - 40, unit: "°C" };
+    return null;
+  }
+  function arbitrateCan(a, b) {
+    integer(a, 0, 2047, "ID A");
+    integer(b, 0, 2047, "ID B");
+    const diff = a ^ b;
+    return diff === 0 ? { winner: null, decidingBit: null } : { winner: Math.min(a, b), decidingBit: 31 - Math.clz32(diff) };
+  }
+  function linFrame(id, data, enhanced = true) {
+    integer(id, 0, 59, "LIN unconditional ID");
+    integer(data.length, 1, 8, "LIN size");
+    const bit = (n) => id >> n & 1;
+    const p0 = bit(0) ^ bit(1) ^ bit(2) ^ bit(4);
+    const p1 = 1 ^ bit(1) ^ bit(3) ^ bit(4) ^ bit(5);
+    const pid2 = id | p0 << 6 | p1 << 7;
+    let sum = enhanced ? pid2 : 0;
+    for (const byte of data) {
+      integer(byte, 0, 255, "LIN data byte");
+      sum += byte;
+      if (sum >= 256)
+        sum -= 255;
+    }
+    return { id, pid: pid2, p0, p1, data: [...data], checksum: 255 - sum };
+  }
+  function vinExchange(vin = "TEST1234567890123") {
+    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin))
+      throw new RangeError("Use 17 VIN characters (uppercase letters except I, O, Q and digits)");
+    const payload = [98, 241, 144, ...Array.from(vin, (c) => c.charCodeAt(0))];
+    return [
+      standard(2016, [3, 34, 241, 144]),
+      standard(2024, [16, payload.length, ...payload.slice(0, 6)]),
+      standard(2016, [48, 0, 0]),
+      standard(2024, [33, ...payload.slice(6, 13)]),
+      standard(2024, [34, ...payload.slice(13)])
+    ];
+  }
+  const el = (id) => document.getElementById(id);
+  const input = (id) => el(id);
+  const text = (id, value) => {
+    const node = el(id);
+    if (node.textContent !== String(value))
+      node.textContent = String(value);
+  };
+  const hex = (n, len = 2) => n.toString(16).toUpperCase().padStart(len, "0");
+  const binary = (n) => n.toString(2).padStart(11, "0");
+  function button(parent, label, action) {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.onclick = action;
+    el(parent).append(b);
+    return b;
+  }
+  const titles = ["J1939", "CAN arbitration", "OBD-II", "UDS / ISO-TP", "LIN"];
+  const lessons = [
+    [
+      "Truck broadcasts",
+      "An electronic control unit (ECU) broadcasts readings using a 29-bit CAN ID. Pick a message to decode its highlighted bytes."
+    ],
+    [
+      "Which message goes first?",
+      "Two nodes start sending 11-bit CAN data frames together. Change either identifier to see where one node loses arbitration."
+    ],
+    [
+      "Ask for a reading",
+      "Unlike a periodic broadcast, this exchange starts with a scan tool request. Pick a parameter ID (PID) to see both messages."
+    ],
+    [
+      "Read a virtual VIN",
+      "A vehicle identification number needs more than one Classical CAN frame. Follow the five messages in order."
+    ],
+    [
+      "Cabin fan on a LIN bus",
+      "A controller schedules a response from a cabin fan. Change its setting and compare the two checksum methods."
+    ]
+  ];
+  const questions = [
+    [
+      "Which J1939 signal reports engine speed?",
+      ["SPN 110", "SPN 190", "SPN 84"],
+      1,
+      "SPN 190 is crankshaft speed. SPN 110 is coolant and SPN 84 is wheel-based speed."
+    ],
+    [
+      "Which 11-bit ID wins if both start together?",
+      ["0x320", "0x120", "Both"],
+      1,
+      "A dominant zero beats a recessive one at the first different bit."
+    ],
+    [
+      "What RPM do OBD-II data bytes 17 70 represent?",
+      ["600", "6,000", "1,500"],
+      2,
+      "Hex 1770 equals 6,000. Divide by four to get 1,500 rpm."
+    ],
+    [
+      "What follows the first frame in this VIN exchange?",
+      ["Flow control", "Another request", "VIN complete"],
+      0,
+      "The receiver grants permission to continue with a flow control frame."
+    ],
+    [
+      "What does the enhanced checksum also cover?",
+      ["Break", "Protected ID", "Sync byte"],
+      1,
+      "The enhanced method includes the protected identifier before the data."
+    ]
+  ];
+  let mode = 0, selected = 0, pid = 12, seconds = 0;
+  let timer;
+  const completed = /* @__PURE__ */ new Set();
+  const values = () => ({
+    rpm: +input("rpm").value,
+    speed: +input("speed").value,
+    coolant: +input("coolant").value
+  });
+  const address = (f) => hex(f.id, f.extended ? 8 : 3);
+  function truckRows(v) {
+    const [rpm, speed, temp, dm] = j1939Sample(v);
+    const fault = dm.data[2] !== 0;
+    const row = (frame, label, value, marks, result, math, explain, spn) => ({
+      id: address(frame),
+      label,
+      value,
+      bytes: frame.data,
+      marks,
+      result,
+      math,
+      explain,
+      topic: `PGN ${frame.id >> 8 & 65535} · ${spn} · SOURCE 00`
+    });
+    return [
+      row(
+        rpm,
+        "EEC1 · Engine",
+        v.rpm + " rpm",
+        [3, 4],
+        "Engine speed",
+        `(${rpm.data[3]} + ${rpm.data[4]} × 256) × 0.125 = ${v.rpm} rpm`,
+        `Bytes 4 and 5 store the low byte first. Read ${hex(rpm.data[3])} ${hex(rpm.data[4])} as 0x${hex(v.rpm * 8, 4)}. Each count adds 0.125 rpm. Compare this reading with PID 0C in OBD-II.`,
+        "SPN 190"
+      ),
+      row(
+        speed,
+        "CCVS1 · Road",
+        v.speed + " km/h",
+        [1, 2],
+        "Wheel-based speed",
+        `(${speed.data[1]} + ${speed.data[2]} × 256) ÷ 256 = ${v.speed} km/h`,
+        "The first highlighted byte holds fractions of a km/h. This slider uses whole numbers, so that byte stays at zero.",
+        "SPN 84"
+      ),
+      row(
+        temp,
+        "ET1 · Coolant",
+        v.coolant + " °C",
+        [0],
+        "Coolant temperature",
+        `${temp.data[0]} − 40 = ${v.coolant} °C`,
+        "The offset lets one unsigned byte represent temperatures below zero. Try 105 °C, then inspect the DM1 message.",
+        "SPN 110"
+      ),
+      row(
+        dm,
+        "DM1 · Faults",
+        fault ? "1 active" : "Clear",
+        [0, 2, 3, 4, 5],
+        fault ? "High coolant temperature" : "No active codes",
+        fault ? "SPN 110  ·  FMI 16  ·  Count 1" : "00 00 00 00  →  no active DTC",
+        fault ? "Byte 1 turns on the amber lamp. Bytes 3 to 6 describe a trouble code. FMI 16 means moderately above normal. This lab uses 105 °C as its example threshold." : "Raise coolant to 105 °C to trigger a simulated diagnostic trouble code (DTC). The first two bytes describe lamps. The last two FF bytes are padding.",
+        fault ? "SPN 110" : "DM1"
+      )
+    ];
+  }
+  function obdRows(v) {
+    const [q, a] = obdExchange(v, pid);
+    const reply = decodeObdReply(a);
+    const title = pid === 12 ? "Engine speed" : pid === 13 ? "Vehicle speed" : "Coolant temperature";
+    const value = reply.value + " " + reply.unit;
+    const formula = pid === 12 ? `(${a.data[3]} × 256 + ${a.data[4]}) ÷ 4` : pid === 5 ? `${a.data[3]} − 40` : String(a.data[3]);
+    return [
+      {
+        id: address(q),
+        label: "Scan tool",
+        value: "Request",
+        bytes: q.data,
+        marks: [1, 2],
+        topic: "FUNCTIONAL REQUEST · 11-BIT CAN",
+        result: "Request " + title.toLowerCase(),
+        math: `02 = 2 bytes   01 = current data   ${hex(pid)} = PID`,
+        explain: "The first byte counts the service and PID. Trailing zeros pad the single frame. Select the reply below the request."
+      },
+      {
+        id: address(a),
+        label: "Engine ECU",
+        value,
+        bytes: a.data,
+        marks: pid === 12 ? [3, 4] : [3],
+        topic: `SERVICE 41 · PID ${hex(pid)} · 11-BIT CAN`,
+        result: title,
+        math: `${formula} = ${value}`,
+        explain: pid === 12 ? "Here the high byte comes first. Compare this reply with J1939 EEC1 at the same engine speed. The scale and byte order both change." : "41 is the positive response to service 01. The next byte echoes the PID, followed by the requested reading."
+      }
+    ];
+  }
+  function canRows() {
+    const a = +input("nodeA").value, b = +input("nodeB").value;
+    const { winner, decidingBit } = arbitrateCan(a, b);
+    return [a, b].map((id, i) => ({
+      id: hex(id, 3),
+      label: "Node " + (i ? "B" : "A"),
+      value: winner === null ? "Tie" : winner === id ? "Wins" : "Waits",
+      bytes: Array.from(binary(id), Number),
+      marks: decidingBit === null ? [] : [10 - decidingBit],
+      result: winner === null ? "Equal identifiers" : `0x${hex(winner, 3)} wins arbitration`,
+      topic: "STANDARD CAN · IDENTIFIER BITS",
+      math: `A  ${binary(a)}  (${a})
+B  ${binary(b)}  (${b})`,
+      explain: decidingBit === null ? "Identical identifiers do not decide arbitration. Differing data later in the frame can cause an error." : `Bit ${decidingBit} is the first mismatch, reading from bit 10 down to 0. A zero dominates a one. The losing node stops and retries when the bus is idle.`
+    }));
+  }
+  function vinRows() {
+    const vin = "TEST1234567890123";
+    const details = [
+      [
+        "Request",
+        "Read VIN",
+        [1, 2, 3],
+        "22 F1 90",
+        "Service 22 reads a data identifier. F190 selects the simulated VIN."
+      ],
+      [
+        "First frame",
+        "20 bytes",
+        [0, 1, 2, 3, 4],
+        "0x014 = 20 bytes",
+        "The 20 bytes are the service response 62, identifier F190 and 17 VIN characters. Only three characters fit in this first frame."
+      ],
+      [
+        "Flow control",
+        "Continue",
+        [0, 1, 2],
+        "30 00 00",
+        "The tester allows the ECU to continue without another block limit or extra separation delay."
+      ],
+      [
+        "Consecutive 1",
+        "7 bytes",
+        [0],
+        "21 → sequence 1",
+        "Seven more VIN characters arrive. The first nibble 2 marks a consecutive frame."
+      ],
+      [
+        "Consecutive 2",
+        "7 bytes",
+        [0],
+        "22 → sequence 2",
+        "The last seven characters complete the 17-character sample. The VIN is synthetic."
+      ]
+    ];
+    return vinExchange(vin).map((frame, i) => {
+      const [label, value, marks, math, explain] = details[i];
+      const count = [0, 3, 3, 10, 17][i];
+      return {
+        id: address(frame),
+        label,
+        value,
+        marks,
+        bytes: frame.data,
+        result: label,
+        topic: `MESSAGE ${i + 1} / 5 · ${frame.id === 2016 ? "TESTER" : "ECU"}`,
+        math: math + "\nVIN  " + vin.slice(0, count) + "·".repeat(17 - count),
+        explain
+      };
+    });
+  }
+  function linRows() {
+    const fan = +input("fan").value;
+    const enhanced = input("enhanced").checked;
+    const f = linFrame(18, [fan, fan ? 1 : 0], enhanced);
+    const sum = (enhanced ? f.pid : 0) + fan + f.data[1];
+    return [
+      {
+        id: "PID " + hex(f.pid),
+        label: "Fan command",
+        value: fan + "%",
+        marks: [1, 4],
+        bytes: [85, f.pid, ...f.data, f.checksum],
+        result: enhanced ? "Enhanced checksum" : "Classic checksum",
+        topic: "SYNC · PID · DATA × 2 · CHECKSUM",
+        math: `ID 12 → P0 ${f.p0}, P1 ${f.p1} → PID ${hex(f.pid)}
+255 − ${sum > 255 ? sum - 255 : sum} = ${f.checksum} (0x${hex(f.checksum)})`,
+        explain: `After the break, 55 synchronizes nodes. This lab defines two data bytes for fan percentage and enable. Add ${enhanced ? "the protected ID and " : ""}both data bytes and subtract 255 on carry. Invert that sum for the checksum.`
+      }
+    ];
+  }
+  function render() {
+    const v = values();
+    text("rpmDisplay", v.rpm.toLocaleString("en-US"));
+    text("speedDisplay", v.speed);
+    text("tempDisplay", v.coolant);
+    text("r", v.rpm + " rpm");
+    text("s", v.speed + " km/h");
+    text("c", v.coolant + " °C");
+    text("health", v.coolant >= 105 ? "Fault" : "Normal");
+    el("health").classList.toggle("warn", v.coolant >= 105);
+    text("hot", v.coolant >= 105 ? "Clear overheat" : "Simulate overheat");
+    text("elapsed", seconds.toFixed(1) + " s");
+    el("meter").style.setProperty("--percent", v.rpm / 35 + "%");
+    el("road").setAttribute("stroke-dashoffset", String(-seconds * 90));
+    const rows = mode === 0 ? truckRows(v) : mode === 1 ? canRows() : mode === 2 ? obdRows(v) : mode === 3 ? vinRows() : linRows();
+    if (el("frames").children.length !== rows.length) {
+      el("frames").replaceChildren();
+      rows.forEach((_, i) => {
+        const b = button("frames", "", () => {
+          selected = i;
+          render();
+        });
+        for (const tag of ["code", "span", "strong"])
+          b.append(document.createElement(tag));
+      });
+    }
+    rows.forEach(({ id, label, value }, i) => {
+      const b = el("frames").children[i];
+      b.setAttribute("aria-pressed", String(i === selected));
+      [id, label, value].forEach((s, k) => {
+        if (b.children[k].textContent !== s)
+          b.children[k].textContent = s;
+      });
+    });
+    const line = rows[selected];
+    text("topic", line.topic);
+    text("result", line.result);
+    text("math", line.math);
+    text("explain", line.explain);
+    el("bytes").replaceChildren(
+      ...line.bytes.map((byte, i) => {
+        const b = document.createElement("div");
+        b.className = "byte" + (line.marks.includes(i) ? " active" : "");
+        const idx = document.createElement("small");
+        idx.textContent = mode === 1 ? "b" + (10 - i) : String(i + 1);
+        b.append(idx, mode === 1 ? String(byte) : hex(byte));
+        b.title = "Decimal " + byte;
+        return b;
+      })
+    );
+  }
+  function choose(n) {
+    mode = n;
+    selected = n === 2 ? 1 : 0;
+    Array.from(el("protocols").children).forEach(
+      (b, i) => b.setAttribute("aria-pressed", String(i === n))
+    );
+    text("lesson", lessons[n][0]);
+    text("guide", lessons[n][1]);
+    el("choices").replaceChildren();
+    el("frames").replaceChildren();
+    if (mode === 1) {
+      el("choices").innerHTML = '<label>Node A (dec)<input type="range" id="nodeA" min="0" max="2047" value="288"></label><label>Node B (dec)<input type="range" id="nodeB" min="0" max="2047" value="304"></label>';
+    } else if (mode === 2) {
+      for (const [id, label] of [
+        [12, "0C · RPM"],
+        [13, "0D · Speed"],
+        [5, "05 · Coolant"]
+      ]) {
+        const b = button("choices", label, () => {
+          pid = id;
+          selected = 1;
+          for (const other of el("choices").children)
+            other.setAttribute("aria-pressed", String(other === b));
+          render();
+        });
+        b.setAttribute("aria-pressed", String(id === pid));
+      }
+    } else if (mode === 4) {
+      el("choices").innerHTML = '<label>Fan level<input type="range" id="fan" min="0" max="100" value="40"></label><label><input type="checkbox" id="enhanced" checked> Enhanced</label>';
+    }
+    const [q, opts, correct, why] = questions[n];
+    const score = () => text("score", `QUICK CHECK   /   ${completed.size} OF 5 SOLVED`);
+    text("question", q);
+    score();
+    text("feedback", completed.has(n) ? why : "");
+    el("answers").replaceChildren();
+    opts.forEach((value, index) => {
+      const answer = button("answers", value, () => {
+        const ok = index === correct;
+        if (ok)
+          completed.add(n);
+        text("feedback", ok ? "Correct. " + why : "Try again. Check the worked example above.");
+        for (const b of el("answers").children)
+          b.setAttribute("aria-pressed", String(ok && answer === b));
+        score();
+      });
+    });
+    render();
+  }
+  titles.forEach((t, i) => button("protocols", t, () => choose(i)));
+  el("choices").oninput = render;
+  const trace = [];
+  function record() {
+    const ms = trace.length ? trace[trace.length - 1].timestampMs + 247 : 0;
+    j1939Sample(values()).forEach(
+      (f, i) => trace.push({ timestampMs: ms + i, id: address(f), extended: f.extended, data: f.data })
+    );
+    if (trace.length > 4800)
+      trace.splice(0, 4);
+  }
+  let resume = false;
+  function pause(keepPosition = false) {
+    resume = keepPosition;
+    clearInterval(timer);
+    timer = void 0;
+    el("play").classList.remove("running");
+    text("play", resume ? "Resume" : "Run drive");
+    text("state", resume ? "PAUSED" : "MANUAL");
+  }
+  function set(r, s, c) {
+    input("rpm").value = String(r);
+    input("speed").value = String(s);
+    input("coolant").value = String(c);
+    record();
+    render();
+  }
+  for (const id of ["rpm", "speed", "coolant"])
+    input(id).oninput = () => {
+      pause();
+      record();
+      render();
+    };
+  el("reset").onclick = () => {
+    pause();
+    seconds = 0;
+    trace.length = 0;
+    pid = 12;
+    set(1500, 72, 90);
+    choose(0);
+    text("notice", "");
+  };
+  el("play").onclick = () => {
+    if (timer !== void 0) {
+      pause(true);
+      return;
+    }
+    if (!resume) {
+      seconds = 0;
+      trace.length = 0;
+      set(750, 0, 78);
+    }
+    resume = false;
+    el("play").classList.add("running");
+    text("play", "Pause");
+    text("state", "DRIVING");
+    timer = window.setInterval(() => {
+      seconds += 0.25;
+      const load = Math.min(1, seconds / 7, Math.max(0, (20 - seconds) / 6));
+      set(
+        Math.round((750 + load * 1500) / 25) * 25,
+        Math.round(load * 90),
+        Math.round(78 + seconds * 0.8)
+      );
+      if (seconds >= 20) {
+        pause();
+        text("state", "FINISHED");
+      }
+    }, 250);
+  };
+  el("hot").onclick = () => {
+    pause();
+    const v = values();
+    set(v.rpm, v.speed, v.coolant >= 105 ? 90 : 112);
+    choose(0);
+    selected = 3;
+    render();
+  };
+  el("save").title = "Download J1939 samples in the Embedded32 trace format";
+  el("save").onclick = () => {
+    const frames = trace.map((f) => ({ ...f, timestampMs: f.timestampMs - trace[0].timestampMs }));
+    const data = {
+      format: "embedded32-trace-v1",
+      source: "synthetic",
+      scenario: "vehicle-lab",
+      description: "J1939 snapshots on a synthetic 250 ms timeline",
+      frames
+    };
+    const a = document.createElement("a");
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+    a.href = url;
+    a.download = "Embedded32-J1939.json";
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1e3);
+    text(
+      "notice",
+      `Exported ${frames.length} J1939 frames for the Embedded32 trace player. Only the latest 1,200 snapshots are kept.`
+    );
+  };
+  choose(0);
+  record();
+})();
 
     </script>
   </body>
