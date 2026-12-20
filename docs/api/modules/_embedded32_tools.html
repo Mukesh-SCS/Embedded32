@@ -1,121 +1,91 @@
-<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>@embedded32/tools | Embedded32 API</title><meta name="description" content="Documentation for Embedded32 API"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><script defer src="../assets/main.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/navigation.js" id="tsd-nav-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar"><div class="tsd-toolbar-contents container"><a href="../index.html" class="title">Embedded32 API</a><div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/><ul role="listbox" id="tsd-search-results"></ul><div id="tsd-search-status" aria-live="polite" aria-atomic="true"><div>Preparing search index...</div></div></dialog><a href="#" class="tsd-widget menu" id="tsd-toolbar-menu-trigger" data-toggle="menu" aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-menu"></use></svg></a></div></header><div class="container container-main"><div class="col-content"><div class="tsd-page-title"><ul class="tsd-breadcrumb" aria-label="Breadcrumb"><li><a href="" aria-current="page">@embedded32/tools</a></li></ul><h1>Module @embedded32/tools</h1></div><section class="tsd-panel tsd-typography"><h1 id="embedded32tools" class="tsd-anchor-link">@embedded32/tools<a href="#embedded32tools" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
-<p>Command-line toolkit for CAN/J1939 monitoring, logging, and vehicle simulation - the <code>embedded32-tools</code> executable.</p>
-<h2 id="installation" class="tsd-anchor-link">Installation<a href="#installation" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<pre><code class="bash"><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">install</span><span class="hl-1"> </span><span class="hl-2">@embedded32/tools</span>
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>@embedded32/tools | Embedded32 API</title><meta name="description" content="Documentation for Embedded32 API"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><script defer src="../assets/main.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/navigation.js" id="tsd-nav-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><a href="../index.html" class="title">Embedded32 API</a>
+<div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog><a href="#" class="tsd-widget menu" id="tsd-toolbar-menu-trigger" data-toggle="menu" aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-menu"></use></svg></a></div></header>
+<div class="container container-main">
+<div class="col-content">
+<div class="tsd-page-title">
+<ul class="tsd-breadcrumb" aria-label="Breadcrumb">
+<li><a href="" aria-current="page">@embedded32/tools</a></li></ul>
+<h1>Module @embedded32/tools</h1></div>
+<section class="tsd-panel tsd-typography"><h1 id="embedded32tools" class="tsd-anchor-link">@embedded32/tools<a href="#embedded32tools" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<p>A free offline vehicle lab and command-line simulator. Learn how a reading becomes a CAN frame, decode an engine warning, and save the traffic for replay.</p>
+<h2 id="first-run" class="tsd-anchor-link">First run<a href="#first-run" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Use Node.js 22 or 24. Install the tools locally, then copy the self-contained vehicle lab to the current directory.</p>
+<pre><code class="sh"><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">install</span><span class="hl-1"> </span><span class="hl-2">@embedded32/tools@2</span><br/><span class="hl-0">npx</span><span class="hl-1"> </span><span class="hl-2">embedded32-tools</span><span class="hl-1"> </span><span class="hl-2">lab</span>
 </code><button type="button">Copy</button></pre>
 
-<p>From monorepo clone (development):</p>
-<pre><code class="bash"><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">ci</span><span class="hl-1"> &amp;&amp; </span><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">build</span><br/><span class="hl-0">npx</span><span class="hl-1"> </span><span class="hl-2">embedded32-tools</span><span class="hl-1"> </span><span class="hl-5">--help</span>
+<p>Open <code>Embedded32-Lab.html</code> in a browser. Set the engine to 1,500 rpm. Compare the highlighted bytes on J1939 and OBD-II. Select <strong>Simulate overheat</strong> to see a diagnostic warning. The other lessons cover arbitration, a UDS VIN request over ISO-TP, and LIN fan signals.</p>
+<h2 id="save-and-inspect-traffic" class="tsd-anchor-link">Save and inspect traffic<a href="#save-and-inspect-traffic" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<pre><code class="sh"><span class="hl-0">npx</span><span class="hl-1"> </span><span class="hl-2">embedded32-tools</span><span class="hl-1"> </span><span class="hl-2">simulate</span><span class="hl-1"> </span><span class="hl-2">vehicle/overheat</span><span class="hl-1"> </span><span class="hl-5">--duration</span><span class="hl-1"> </span><span class="hl-7">5</span><span class="hl-1"> </span><span class="hl-5">--out</span><span class="hl-1"> </span><span class="hl-2">drive.json</span><br/><span class="hl-0">npx</span><span class="hl-1"> </span><span class="hl-2">embedded32-tools</span><span class="hl-1"> </span><span class="hl-2">monitor</span><span class="hl-1"> </span><span class="hl-2">sim</span><span class="hl-1"> </span><span class="hl-5">--duration</span><span class="hl-1"> </span><span class="hl-7">3</span><br/><span class="hl-0">npx</span><span class="hl-1"> </span><span class="hl-2">embedded32-tools</span><span class="hl-1"> </span><span class="hl-2">log</span><span class="hl-1"> </span><span class="hl-2">sim</span><span class="hl-1"> </span><span class="hl-5">--duration</span><span class="hl-1"> </span><span class="hl-7">3</span><span class="hl-1"> </span><span class="hl-5">--out</span><span class="hl-1"> </span><span class="hl-2">frames.jsonl</span><br/><span class="hl-0">npx</span><span class="hl-1"> </span><span class="hl-2">embedded32-tools</span><span class="hl-1"> </span><span class="hl-2">can</span><span class="hl-1"> </span><span class="hl-2">monitor</span><span class="hl-1"> </span><span class="hl-5">--id</span><span class="hl-1"> </span><span class="hl-2">18F00400</span><span class="hl-1"> </span><span class="hl-5">--max-msgs</span><span class="hl-1"> </span><span class="hl-7">3</span><br/><span class="hl-0">npx</span><span class="hl-1"> </span><span class="hl-2">embedded32-tools</span><span class="hl-1"> </span><span class="hl-2">j1939</span><span class="hl-1"> </span><span class="hl-2">monitor</span><span class="hl-1"> </span><span class="hl-5">--pgn</span><span class="hl-1"> </span><span class="hl-2">F004</span><span class="hl-1"> </span><span class="hl-5">--sa</span><span class="hl-1"> </span><span class="hl-7">00</span><span class="hl-1"> </span><span class="hl-5">--duration</span><span class="hl-1"> </span><span class="hl-7">2</span><span class="hl-1"> </span><span class="hl-5">--format</span><span class="hl-1"> </span><span class="hl-2">json</span><br/><span class="hl-0">npx</span><span class="hl-1"> </span><span class="hl-2">embedded32-tools</span><span class="hl-1"> </span><span class="hl-2">j1939</span><span class="hl-1"> </span><span class="hl-2">dump</span><span class="hl-1"> </span><span class="hl-5">--iface</span><span class="hl-1"> </span><span class="hl-2">vehicle/overheat</span><span class="hl-1"> </span><span class="hl-5">--pgn</span><span class="hl-1"> </span><span class="hl-2">FECA</span><span class="hl-1"> </span><span class="hl-5">--duration</span><span class="hl-1"> </span><span class="hl-7">3</span><span class="hl-1"> </span><span class="hl-5">--format</span><span class="hl-1"> </span><span class="hl-2">csv</span><span class="hl-1"> </span><span class="hl-5">--output</span><span class="hl-1"> </span><span class="hl-2">faults.csv</span><br/><span class="hl-0">npx</span><span class="hl-1"> </span><span class="hl-2">embedded32-tools</span><span class="hl-1"> </span><span class="hl-2">ecu</span><span class="hl-1"> </span><span class="hl-2">simulate</span><span class="hl-1"> </span><span class="hl-5">--engine</span><span class="hl-1"> </span><span class="hl-5">--transmission</span><span class="hl-1"> </span><span class="hl-5">--scenario</span><span class="hl-1"> </span><span class="hl-2">accel</span><span class="hl-1"> </span><span class="hl-5">--duration</span><span class="hl-1"> </span><span class="hl-7">5</span>
 </code><button type="button">Copy</button></pre>
 
-<h2 id="minimum-runnable-example" class="tsd-anchor-link">Minimum runnable example<a href="#minimum-runnable-example" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<p>Hardware-free simulation (recommended first run):</p>
-<pre><code class="bash"><span class="hl-0">npx</span><span class="hl-1"> </span><span class="hl-2">embedded32-tools</span><span class="hl-1"> </span><span class="hl-2">simulate</span><span class="hl-1"> </span><span class="hl-2">vehicle/basic-truck</span>
-</code><button type="button">Copy</button></pre>
-
-<p>You should see decoded J1939 lines from engine, transmission, and diagnostic ECUs. Press <code>Ctrl+C</code> to stop.</p>
-<h2 id="public-api-overview" class="tsd-anchor-link">Public API overview<a href="#public-api-overview" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<p>This package is primarily a <strong>CLI</strong>. The published entry is the <code>embedded32-tools</code> binary.</p>
+<p>Each command starts an independent in-memory simulation. The profile <code>vehicle/basic-truck</code> produces normal readings. <code>vehicle/basic-car</code> uses the same teaching signals. <code>vehicle/overheat</code> adds 112 °C coolant and a periodic DM1 warning. To stop a continuous run, press Ctrl+C.</p>
 <table>
 <thead>
 <tr>
-<th>Command</th>
-<th>Purpose</th>
+<th>Output</th>
+<th>Usage</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>simulate &lt;profile&gt;</code></td>
-<td>Run profile (e.g. <code>vehicle/basic-truck</code>)</td>
+<td><code>simulate --out drive.json</code></td>
+<td>Import in the <a href="https://mukesh-scs.github.io/Embedded32/demo/">trace player</a>. Use a duration of 0.2 to 90 seconds, up to 5,000 frames.</td>
 </tr>
 <tr>
-<td><code>monitor &lt;iface&gt;</code></td>
-<td>Live CAN/J1939 decode</td>
+<td><code>log sim --out frames.jsonl</code></td>
+<td>Header plus one JSON record per frame for scripts</td>
 </tr>
 <tr>
-<td><code>log &lt;iface&gt;</code></td>
-<td>Log frames to file</td>
+<td><code>j1939 dump</code></td>
+<td>JSON array or CSV for filtered analysis. Use <code>--output</code> for a new file.</td>
 </tr>
 <tr>
-<td><code>can up &lt;iface&gt;</code></td>
-<td>Create virtual CAN (Linux/WSL)</td>
-</tr>
-<tr>
-<td><code>j1939 monitor</code></td>
-<td>Legacy J1939 monitor</td>
-</tr>
-<tr>
-<td><code>can monitor</code></td>
-<td>Raw CAN monitor</td>
-</tr>
-<tr>
-<td><code>ecu simulate</code></td>
-<td>Legacy multi-ECU simulator</td>
+<td><code>j1939 monitor --format json</code></td>
+<td>One object per matching frame on standard output</td>
 </tr>
 </tbody>
 </table>
-<p>Run <code>embedded32-tools --help</code> for the full list.</p>
-<h2 id="runtime-requirements" class="tsd-anchor-link">Runtime requirements<a href="#runtime-requirements" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<ul>
-<li>Node.js <strong>18+</strong></li>
-<li>Monorepo or installed tarball with compiled <code>dist/cli.js</code></li>
-</ul>
-<h2 id="hardware-requirements" class="tsd-anchor-link">Hardware requirements<a href="#hardware-requirements" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<table>
-<thead>
-<tr>
-<th>Command</th>
-<th>Hardware</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>simulate</code></td>
-<td>None</td>
-</tr>
-<tr>
-<td><code>monitor vcan0</code> / <code>can0</code></td>
-<td>Linux SocketCAN interface</td>
-</tr>
-<tr>
-<td><code>can up</code></td>
-<td>Linux/WSL with <code>ip link</code> privileges</td>
-</tr>
-</tbody>
-</table>
-<h2 id="browser-compatibility" class="tsd-anchor-link">Browser compatibility<a href="#browser-compatibility" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<p><strong>Not applicable</strong> - terminal CLI only.</p>
-<h2 id="common-errors" class="tsd-anchor-link">Common errors<a href="#common-errors" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<table>
-<thead>
-<tr>
-<th>Error</th>
-<th>Fix</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>command not found</code></td>
-<td>Use <code>npx embedded32-tools</code> or global install</td>
-</tr>
-<tr>
-<td>Empty monitor on Linux</td>
-<td>Start <code>simulate</code> in another terminal or check interface name</td>
-</tr>
-<tr>
-<td>Wrong command prefix</td>
-<td>Bin is <code>embedded32-tools</code>, not <code>embedded32</code> (that is <code>@embedded32/cli</code>)</td>
-</tr>
-</tbody>
-</table>
-<h2 id="related-packages" class="tsd-anchor-link">Related packages<a href="#related-packages" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<ul>
-<li><code>@embedded32/cli</code> - runtime launcher (<code>embedded32 demo</code>, <code>start</code>)</li>
-<li><code>@embedded32/sim</code> - simulation engine used by <code>simulate</code></li>
-<li><code>@embedded32/can</code>, <code>@embedded32/j1939</code> - protocol stack</li>
-</ul>
-<h2 id="version-compatibility" class="tsd-anchor-link">Version compatibility<a href="#version-compatibility" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<p><code>@embedded32/tools@1.0.0</code> depends on pinned internal packages at <strong>1.0.0</strong>.</p>
+<p>Use new filenames. Existing captures are protected from overwrite. PGNs, CAN IDs and source filters use hexadecimal. <code>--max-msgs</code> counts matching frames. Give a duration when a filter might match nothing.</p>
+<h2 id="live-dashboard" class="tsd-anchor-link">Live dashboard<a href="#live-dashboard" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Run <code>npx embedded32-tools dashboard bridge</code> to start a local teaching server. The <a href="https://github.com/Mukesh-SCS/Embedded32/tree/main/embedded32-dashboard">dashboard UI</a> runs separately from the repository. Choose <strong>Connect</strong> to use <code>ws://127.0.0.1:9001</code>.</p>
+<h2 id="practice-encoding" class="tsd-anchor-link">Practice encoding<a href="#practice-encoding" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<pre><code class="sh"><span class="hl-0">npx</span><span class="hl-1"> </span><span class="hl-2">embedded32-tools</span><span class="hl-1"> </span><span class="hl-2">j1939</span><span class="hl-1"> </span><span class="hl-2">send</span><span class="hl-1"> </span><span class="hl-5">--pgn</span><span class="hl-1"> </span><span class="hl-2">F004</span><span class="hl-1"> </span><span class="hl-5">--sa</span><span class="hl-1"> </span><span class="hl-7">00</span><span class="hl-1"> </span><span class="hl-5">--data</span><span class="hl-1"> </span><span class="hl-2">&quot;FF FF FF E0 2E FF FF FF&quot;</span>
+</code><button type="button">Copy</button></pre>
+
+<p>This exercise decodes 1,500 rpm on an isolated loopback bus. It cannot transmit to a vehicle. For the monitoring and logging commands, a named Linux SocketCAN interface requires a configured interface, a compatible kernel and the optional <code>socketcan</code> module. An in-memory simulation cannot supply a separate process listening to Linux <code>vcan0</code>.</p>
+<h2 id="development" class="tsd-anchor-link">Development<a href="#development" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>From the <a href="https://github.com/Mukesh-SCS/Embedded32">repository root</a>, run <code>npm ci</code> and <code>npm run build</code>. For command options, run <code>npx embedded32-tools --help</code> or <code>npx embedded32-tools j1939 dump --help</code>. The offline file is bundled with the tools. Node.js 20.9 is the minimum declared by this package.</p>
 <h2 id="license" class="tsd-anchor-link">License<a href="#license" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>MIT © Mukesh Mani Tripathi</p>
-</section></div><div class="col-sidebar"><div class="page-menu"><div class="tsd-navigation settings"><details class="tsd-accordion"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg><h3>Settings</h3></summary><div class="tsd-accordion-details"><div class="tsd-filter-visibility"><span class="settings-label">Member Visibility</span><ul id="tsd-filter-options"><li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-protected" name="protected"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Protected</span></label></li><li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-inherited" name="inherited" checked/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Inherited</span></label></li></ul></div><div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div><details open class="tsd-accordion tsd-page-navigation"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg><h3>On This Page</h3></summary><div class="tsd-accordion-details"><a href="#embedded32tools"><span>@embedded32/tools</span></a><ul><li><a href="#installation"><span>Installation</span></a></li><li><a href="#minimum-runnable-example"><span>Minimum runnable example</span></a></li><li><a href="#public-api-overview"><span>Public <wbr/>API overview</span></a></li><li><a href="#runtime-requirements"><span>Runtime requirements</span></a></li><li><a href="#hardware-requirements"><span>Hardware requirements</span></a></li><li><a href="#browser-compatibility"><span>Browser compatibility</span></a></li><li><a href="#common-errors"><span>Common errors</span></a></li><li><a href="#related-packages"><span>Related packages</span></a></li><li><a href="#version-compatibility"><span>Version compatibility</span></a></li><li><a href="#license"><span>License</span></a></li></ul></div></details></div><div class="site-menu"><nav class="tsd-navigation"><a href="../index.html">Embedded32 API</a><ul class="tsd-small-nested-navigation" id="tsd-nav-container"><li>Loading...</li></ul></nav></div></div></div><footer><p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer><div class="overlay"></div></body></html>
+</section></div>
+<div class="col-sidebar">
+<div class="page-menu">
+<div class="tsd-navigation settings">
+<details class="tsd-accordion"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>Settings</h3></summary>
+<div class="tsd-accordion-details">
+<div class="tsd-filter-visibility"><span class="settings-label">Member Visibility</span>
+<ul id="tsd-filter-options">
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-protected" name="protected"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Protected</span></label></li>
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-inherited" name="inherited" checked/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Inherited</span></label></li></ul></div>
+<div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div>
+<details open class="tsd-accordion tsd-page-navigation"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>On This Page</h3></summary>
+<div class="tsd-accordion-details"><a href="#embedded32tools"><span>@embedded32/tools</span></a>
+<ul>
+<li><a href="#first-run"><span>First run</span></a></li>
+<li><a href="#save-and-inspect-traffic"><span>Save and inspect traffic</span></a></li>
+<li><a href="#live-dashboard"><span>Live dashboard</span></a></li>
+<li><a href="#practice-encoding"><span>Practice encoding</span></a></li>
+<li><a href="#development"><span>Development</span></a></li>
+<li><a href="#license"><span>License</span></a></li></ul></div></details></div>
+<div class="site-menu">
+<nav class="tsd-navigation"><a href="../index.html">Embedded32 API</a>
+<ul class="tsd-small-nested-navigation" id="tsd-nav-container">
+<li>Loading...</li></ul></nav></div></div></div><footer>
+<p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
+<div class="overlay"></div></body></html>
