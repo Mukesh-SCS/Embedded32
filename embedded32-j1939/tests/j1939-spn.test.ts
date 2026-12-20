@@ -35,12 +35,12 @@ describe('SPN decode boundaries', () => {
   it('decodes multiple SPNs from one frame', () => {
     const frame = [0x50, 0x10, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00];
     const decoded = decodeSPNsFromFrame(frame, [
-      { spn: 26, startByte: 0 },
+      { spn: 110, startByte: 0 },
       { spn: 190, startByte: 1 },
     ]);
 
     expect(decoded).toHaveLength(2);
-    expect(decoded[0].spn).toBe(26);
+    expect(decoded[0].spn).toBe(110);
     expect(decoded[1].spn).toBe(190);
   });
 
@@ -52,7 +52,7 @@ describe('SPN decode boundaries', () => {
 
   it('describes common and reserved FMI codes', () => {
     expect(describeFMI(0)).toContain('Above Normal');
-    expect(describeFMI(21)).toContain('CAN Termination');
+    expect(describeFMI(21)).toContain('drifted low');
     expect(describeFMI(200)).toContain('Reserved FMI');
   });
 });

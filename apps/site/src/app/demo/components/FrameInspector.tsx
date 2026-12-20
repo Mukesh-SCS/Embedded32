@@ -20,28 +20,32 @@ export function FrameInspector({ frame }: { frame: DecodedFrame | null }) {
         </dd>
         <dt>Format</dt>
         <dd>{frame.frameFormat}</dd>
-        <dt>Priority</dt>
-        <dd>{frame.priority}</dd>
-        <dt>DP</dt>
-        <dd>{frame.dataPage}</dd>
-        <dt>PF</dt>
-        <dd>0x{frame.pf.toString(16).padStart(2, '0')}</dd>
-        <dt>PS</dt>
-        <dd>0x{frame.ps.toString(16).padStart(2, '0')}</dd>
-        <dt>Source address</dt>
-        <dd>
-          0x{frame.sourceAddress.toString(16).padStart(2, '0')} ({frame.ecuName})
-        </dd>
-        <dt>Destination</dt>
-        <dd>
-          {frame.isBroadcast
-            ? 'Broadcast (PDU2 or global DA 255)'
-            : `0x${frame.destinationAddress.toString(16).padStart(2, '0')}`}
-        </dd>
-        <dt>PGN</dt>
-        <dd>
-          {frame.pgn} ({frame.pgnHex})
-        </dd>
+        {frame.frameFormat === 'extended' && (
+          <>
+            <dt>Priority</dt>
+            <dd>{frame.priority}</dd>
+            <dt>DP</dt>
+            <dd>{frame.dataPage}</dd>
+            <dt>PF</dt>
+            <dd>0x{frame.pf.toString(16).padStart(2, '0')}</dd>
+            <dt>PS</dt>
+            <dd>0x{frame.ps.toString(16).padStart(2, '0')}</dd>
+            <dt>Source address</dt>
+            <dd>
+              0x{frame.sourceAddress.toString(16).padStart(2, '0')} ({frame.ecuName})
+            </dd>
+            <dt>Destination</dt>
+            <dd>
+              {frame.isBroadcast
+                ? 'Broadcast (PDU2 or global DA 255)'
+                : `0x${frame.destinationAddress.toString(16).padStart(2, '0')}`}
+            </dd>
+            <dt>PGN</dt>
+            <dd>
+              {frame.pgn} ({frame.pgnHex})
+            </dd>
+          </>
+        )}
         <dt>Data (hex)</dt>
         <dd>
           <code>{frame.rawDataHex || '-'}</code>

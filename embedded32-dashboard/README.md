@@ -1,39 +1,20 @@
 # @embedded32/dashboard
 
-Private web dashboard for real-time CAN/J1939 monitoring during local development.
+The local dashboard displays simulated engine speed, temperature, active faults and raw CAN frames. It is a private workspace in the repository.
 
-## Overview
+## Run locally
 
-Browser-based dashboard components for monitoring Embedded32 simulations:
+From the repository root run `npm ci` and `npm run build`. Start the simulator in one terminal.
 
-- **Bus metrics** - frames/sec and estimated bus load
-- **PGN table** - browse decoded messages
-- **DM1 viewer** - active fault codes
-- **Filter and search panels** - narrow live traffic
-
-This package is **private** and not published to npm. Use it from the monorepo:
-
-```bash
-cd Embedded32
-npm ci
-npm run build
-cd embedded32-dashboard
-npm run dev
+```sh
+npx embedded32-tools dashboard bridge
 ```
 
-## Development
+In a second terminal in the same folder, run `npm run dev -w @embedded32/dashboard`. Open the printed URL and choose **Connect**. The simulation listens on `ws://127.0.0.1:9001`. If you are already running the CLI WebSocket plugin, it provides the same service.
 
-```bash
-npm run dev
-npm run test
-npm run typecheck
-```
+Under Engine ECU, choose **Start**, change RPM, then inject the coolant fault. Each connected window sees the same simulated state. Data frames use millisecond timestamps. Load is estimated from the simulated frame count and a nominal 250 kbit/s bus.
 
-## Scope notes
-
-- Requires a running simulation or gateway feeding dashboard state - not a hosted SaaS product
-- SocketCAN and MQTT integration are local-lab workflows only
-- Not part of the public GitHub Pages site
+Start recording to keep up to 5,000 recent frames even while the table is paused. Stop to freeze the recording. Download **Trace JSON** for the website demo or **CSV** for decoded readings. The active fault list can contain several faults. The raw single-frame DM1 exercise is emitted when exactly one fault is active.
 
 ## License
 

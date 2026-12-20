@@ -21,37 +21,23 @@ export const PGN_DATABASE: Record<number, PGNInfo> = {
   0x00f004: {
     name: 'Electronic Engine Controller 1 (EEC1)',
     length: 8,
-    description: 'Engine speed, throttle position, torque',
+    description: 'Engine speed and torque',
   },
 
-  0x00f003: {
-    name: 'Electronic Transmission Controller 1 (ETC1)',
-    length: 8,
-    description: 'Transmission gear, torque converter, shift status',
-  },
+  0x00f003: { name: 'Electronic Engine Controller 2 (EEC2)', length: 8 },
+  0x00f000: { name: 'Electronic Transmission Controller 1 (ETC1)', length: 8 },
+  0x00f005: { name: 'Electronic Transmission Controller 2 (ETC2)', length: 8 },
 
-  // Proprietary/Simulation PGNs
-  0x00f000: {
-    name: 'Proprietary Transmission Status',
-    length: 8,
-    description: '[Simulation] Current gear and transmission state (proprietary format)',
-  },
-
-  // Engine Control Command (Proprietary B - 0xEF00 / 61184)
+  // Engine Control Command (Proprietary A - 0xEF00 / 61184)
   // SDK can send this to control engine target RPM
   0x00ef00: {
-    name: 'Engine Control Command (Proprietary B)',
+    name: 'Engine Control Command (Proprietary A)',
     length: 8,
     description:
       'Target RPM command. Bytes 0-1: Target RPM (uint16), Byte 2: Enable (0=ignore, 1=apply)',
   },
 
-  0x00fee9: {
-    name: 'Engine Temperature 1 (ET1)',
-    length: 8,
-    description: 'Coolant temperature, fuel temperature',
-  },
-
+  0x00fee9: { name: 'Fuel Consumption (LFC)', length: 8 },
   0x00fef2: {
     name: 'Fuel Economy (FE)',
     length: 8,
@@ -64,70 +50,13 @@ export const PGN_DATABASE: Record<number, PGNInfo> = {
     description: 'Vehicle speed, cruise control status',
   },
 
-  0x00fef5: {
-    name: 'Engine Fluid Temperature',
-    length: 5,
-    description: 'Coolant and engine oil temperature',
-  },
-
-  0x00fefc: {
-    name: 'Engine Fluid Level',
-    length: 8,
-    description: 'Oil, coolant, and fuel tank levels',
-  },
-
-  // Transmission
-  0x00f00c: {
-    name: 'Transmission Fluids (TF)',
-    length: 8,
-    description: 'Transmission oil temperature, pressure, level',
-  },
-
-  0x00fe6c: {
-    name: 'Transmission Control 1 (TC1)',
-    length: 8,
-    description: 'Clutch pressure, torque converter status',
-  },
-
-  // Engine Temperature
-  0x00feee: {
-    name: 'Engine Temperature 1 (ET1)',
-    length: 8,
-    description: 'Coolant temperature, fuel temperature, oil temperature',
-  },
-
-  // Brakes
-
-  0x00feae: {
-    name: 'Air Suspension Control 2 (ASC2)',
-    length: 8,
-    description: 'Brake circuit pressures, air pressure',
-  },
-
-  0x00f001: {
-    name: 'Brake System Pressure',
-    length: 8,
-    description: 'Brake line pressure, pedal position',
-  },
-
-  // Aftertreatment / Emissions
-  0x00feef: {
-    name: 'Engine Exhaust Gas Recirculation 1 (EGR1)',
-    length: 8,
-    description: 'NOx levels, EGR valve position',
-  },
-
-  0x00fedf: {
-    name: 'Aftertreatment 1 Diesel Exhaust Fluid Tank 1 (AT1T1)',
-    length: 8,
-    description: 'DEF tank level percentage',
-  },
-
-  0x00fee5: {
-    name: 'Aftertreatment 1 Diesel Particulate Filter Control (A1DPFC)',
-    length: 8,
-    description: 'DPF status, soot level, regeneration status',
-  },
+  0x00fef5: { name: 'Ambient Conditions (AMB)', length: 8 },
+  0x00fefc: { name: 'Dash Display (DD)', length: 8 },
+  0x00feee: { name: 'Engine Temperature 1 (ET1)', length: 8 },
+  0x00f001: { name: 'Electronic Brake Controller 1 (EBC1)', length: 8 },
+  0x00fee5: { name: 'Engine Hours, Revolutions', length: 8 },
+  0x00feef: { name: 'Engine Fluid Level/Pressure 1', length: 8 },
+  0x00fe6c: { name: 'Tachograph (TCO1)', length: 8 },
 
   // Diagnostics
   0x00feca: {
@@ -142,11 +71,7 @@ export const PGN_DATABASE: Record<number, PGNInfo> = {
     description: 'Historical fault codes',
   },
 
-  0x00ff00: {
-    name: 'Request for Proportional Extended Data Link (PGN)',
-    length: 8,
-    description: 'Request specific parameter data',
-  },
+  0x00ff00: { name: 'Proprietary B', length: 8 },
 
   // Address Management
   0x00ee00: {
@@ -162,23 +87,8 @@ export const PGN_DATABASE: Record<number, PGNInfo> = {
   },
 
   // Multi-packet Messaging
-  0x00ec00: {
-    name: 'Transport Protocol - Broadcast Announce Message (BAM)',
-    length: 7,
-    description: 'Start of multi-packet broadcast',
-  },
-
-  0x00eb00: {
-    name: 'Transport Protocol - Continuous Transfer (CT)',
-    length: 8,
-    description: 'Multi-packet data transfer',
-  },
-
-  0x00ed00: {
-    name: 'Transport Protocol - Connection Management',
-    length: 8,
-    description: 'RTS/CTS flow control',
-  },
+  0x00ec00: { name: 'Transport Protocol - Connection Management (TP.CM)', length: 8 },
+  0x00eb00: { name: 'Transport Protocol - Data Transfer (TP.DT)', length: 8 },
 };
 
 /**

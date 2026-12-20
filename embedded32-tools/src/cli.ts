@@ -24,74 +24,26 @@ import { ECUSimulateCommand } from './commands/ECUSimulateCommand.js';
 import DashboardBridgeCommand from './commands/DashboardBridgeCommand.js';
 import type { BaseCommand } from './commands/BaseCommand.js';
 
-const VERSION = '1.0.0';
+import { copyFileSync, constants, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+const VERSION = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.url), 'utf8')
+).version;
 
 function printMainHelp() {
-  console.log(`
-╔═══════════════════════════════════════════════════════════════════════════════╗
-║                    EMBEDDED32 PLATFORM v${VERSION}                              ║
-║              CAN / J1939 / Vehicle Simulation Toolkit                         ║
-╚═══════════════════════════════════════════════════════════════════════════════╝
+  console.log(`EMBEDDED32 PLATFORM v${VERSION}  |  Vehicle network lab
 
-Usage:
-  embedded32 <command> [options]
+  embedded32-tools lab [file.html]    Save the interactive offline lab
+  embedded32-tools simulate [vehicle/basic-truck | vehicle/basic-car | vehicle/overheat]
+                           [--duration 5] [--out trace.json]
+  embedded32-tools monitor sim --duration 3
+  embedded32-tools log sim --duration 3 --out capture.jsonl
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-                     COMMANDS (Primary)
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  simulate <profile>     Run vehicle simulation from a profile
-                         Example: embedded32 simulate vehicle/basic-truck
-
-  monitor <interface>    Monitor CAN/J1939 traffic with live decoding
-                         Example: embedded32 monitor vcan0
-
-  log <interface>        Log CAN traffic to file
-                         Example: embedded32 log vcan0 --out logs/run1.jsonl
-
-  can up <interface>     Setup virtual CAN interface (Linux/WSL)
-                         Example: embedded32 can up vcan0
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  LEGACY COMMANDS (Phase 1)
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  can monitor            Monitor raw CAN traffic
-  j1939 monitor          Real-time J1939 decode
-  j1939 send             Send J1939 messages
-  j1939 dump             Record J1939 data to file
-  ecu simulate           Run legacy ECU simulation
-  dashboard bridge       Start WebSocket bridge for dashboard UI
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-Quick Start (ONE COMMAND!):
-
-  embedded32 simulate vehicle/basic-truck
-
-This will:
-  ✓ Create a virtual CAN bus
-  ✓ Start Engine ECU (broadcasts PGN 61444 @ 100ms)
-  ✓ Start Transmission ECU (broadcasts gear state)
-  ✓ Start Diagnostic Tool (sends requests @ 500ms)
-  ✓ Show all decoded J1939 traffic
-
-  # See decoded engine speed + fault codes
-  embedded32 j1939 monitor --iface can0 --pgn F004
-
-  # Send a J1939 message
-  embedded32 j1939 send --pgn F004 --data "12 34 56 78 90 AB CD EF"
-
-  # Record J1939 data for analysis
-  embedded32 j1939 dump --format json --output capture.json
-
-  # Simulate a vehicle with engine ECU
-  embedded32 ecu simulate --engine --scenario cruise
-
-Documentation: https://github.com/Mukesh-SCS/Embedded32
-Version: ${VERSION}
-License: MIT
-    `);
+Use sim to start an in-process truck. Linux users can replace sim with an
+existing SocketCAN interface to observe it. Ctrl+C stops continuous runs.
+Also available: can up, can monitor, j1939 monitor/send/dump, ecu simulate,
+dashboard bridge. Use --help after a command to see its options.
+https://github.com/Mukesh-SCS/Embedded32`);
 }
 
 async function main() {
@@ -117,6 +69,18 @@ async function main() {
   // ════════════════════════════════════════════════════════════════
 
   try {
+    if (command === 'lab') {
+      if (cmdArgs.includes('--help') || cmdArgs.includes('-h')) {
+        console.log('embedded32-tools lab [file.html]');
+        return;
+      }
+      const file = resolve(cmdArgs[0] ?? 'Embedded32-Lab.html');
+      if (cmdArgs.length > 1 || !file.toLowerCase().endsWith('.html'))
+        throw new Error('Choose a new .html filename');
+      copyFileSync(new URL('./vehicle-lab.html', import.meta.url), file, constants.COPYFILE_EXCL);
+      console.log('Open this file in a browser: %s', file);
+      return;
+    }
     // simulate vehicle/basic-truck
     if (command === 'simulate') {
       await runSimulateCommand(cmdArgs);
@@ -124,7 +88,7 @@ async function main() {
     }
 
     // monitor vcan0
-    if (command === 'monitor' && subcommand && !subcommand.startsWith('-')) {
+    if (command === 'monitor') {
       await runMonitorCommand(cmdArgs);
       return;
     }
@@ -151,8 +115,8 @@ async function main() {
         console.log(`  ✓ ${result.message}`);
         console.log('');
         console.log('  You can now run:');
-        console.log(`    embedded32 simulate vehicle/basic-truck`);
-        console.log(`    embedded32 monitor ${ifname}`);
+        console.log(`    embedded32-tools monitor sim    (independent simulated bus)`);
+        console.log(`    embedded32-tools monitor ${ifname}`);
         console.log('');
       } else {
         console.log('');
@@ -181,11 +145,11 @@ async function main() {
       cmd = new ECUSimulateCommand();
     } else if (command === 'dashboard' && subcommand === 'bridge') {
       const bridgeArgs = ['node', 'script', ...legacyArgs];
-      DashboardBridgeCommand.parse(bridgeArgs);
+      await DashboardBridgeCommand.parseAsync(bridgeArgs);
       return;
     } else {
       console.error(`\n  ❌ Unknown command: ${command}${subcommand ? ' ' + subcommand : ''}`);
-      console.error("\n  Use 'embedded32 help' for usage information.\n");
+      console.error("\n  Use 'embedded32-tools help' for usage information.\n");
       process.exit(1);
     }
 
@@ -204,6 +168,11 @@ async function main() {
   }
 }
 
+// A downstream reader such as head may finish before a continuous capture.
+process.stdout.on('error', (error: NodeJS.ErrnoException) => {
+  if (error.code === 'EPIPE') process.exit(0);
+  throw error;
+});
 main().catch((err) => {
   console.error('Fatal error:', err);
   process.exit(1);

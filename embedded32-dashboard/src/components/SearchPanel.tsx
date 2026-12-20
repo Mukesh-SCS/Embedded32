@@ -105,7 +105,7 @@ const SearchPanel: React.FC = () => {
                       <strong>{msg.pgn}</strong> {msg.parameters.name || '-'}
                     </div>
                     <div style={{ color: '#6b7280' }}>
-                      {msg.sa} @ {new Date(msg.timestamp * 1000).toLocaleTimeString()}
+                      {msg.sa} @ {new Date(msg.timestamp).toLocaleTimeString()}
                     </div>
                   </div>
                 ))}

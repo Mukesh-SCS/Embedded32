@@ -169,9 +169,14 @@ function main() {
     console.log(`${colors.yellow}⚠ Skipped verify (--skip-verify)${colors.reset}\n`);
   }
 
+  // The workflow dry-run job uses a fresh checkout even after verification.
+  if (opts.skipVerify) {
+    const build = run('npm', ['run', 'build']);
+    if (!build.ok) throw new Error(build.stdout);
+  }
   let failures = 0;
 
-  console.log('Publish candidates:\n');
+  console.log('Public package inventory (from-package skips versions already on npm):\n');
   console.log('| Package | Current | Proposed | Internal @embedded32 deps |');
   console.log('|---------|---------|----------|-------------------------|');
 
@@ -203,6 +208,14 @@ function main() {
     }
     const hasDist = pack.files.some((f) => f.startsWith('dist/'));
     const hasLicense = pack.files.includes('LICENSE');
+    if (
+      !hasDist ||
+      !hasLicense ||
+      (pkg.pkgJson.name === '@embedded32/tools' && !pack.files.includes('dist/vehicle-lab.html'))
+    ) {
+      console.error('Missing expected package content');
+      failures++;
+    }
     const flags = [hasDist ? 'dist' : 'NO-DIST', hasLicense ? 'LICENSE' : 'NO-LICENSE'].join(', ');
     console.log(`${colors.green}${pack.filename}${colors.reset} (${flags})`);
   }

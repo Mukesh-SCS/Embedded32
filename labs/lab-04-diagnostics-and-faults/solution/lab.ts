@@ -12,8 +12,8 @@ import {
 const ENGINE_SA = 0x00;
 
 function buildCoolantFaultDm1(): number[] {
-  // MIL on (0x04), SPN 26 little-endian in bytes 1-3, FMI 0 + OC 1 in byte 4
-  return [0x04, 0x1a, 0x00, 0x00, 0x20, 0x00, 0x00, 0x00];
+  // MIL on (0x40), SPN 110 starts at index 2, FMI 0 at index 4 and count 1 at index 5
+  return [0x40, 0xff, 0x6e, 0x00, 0x00, 0x01, 0xff, 0xff];
 }
 
 function summarizeDtc(dtc: DiagnosticTroubleCode): string {
@@ -31,6 +31,11 @@ async function main(): Promise<void> {
   }
 
   const dtc = message.activeDTCs[0];
+  if (!dtc) {
+    console.error('No DTC decoded. Check the two lamp bytes and the four DTC bytes.');
+    process.exitCode = 1;
+    return;
+  }
   const dm1Id = buildJ1939Id({ priority: 6, pgn: PGN_DM1, sa: ENGINE_SA });
 
   console.log(`LAB04_DM1_ID=0x${dm1Id.toString(16).toUpperCase()}`);

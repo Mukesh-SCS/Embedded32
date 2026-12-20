@@ -8,7 +8,7 @@
  * - Generating diagnostic reports
  */
 
-import { DiagnosticsManager, DiagnosticTroubleCode } from '@embedded32/j1939';
+import { DiagnosticsManager } from '@embedded32/j1939';
 
 async function diagnosticsExample(): Promise<void> {
   console.log('╔════════════════════════════════════════╗');
@@ -21,14 +21,9 @@ async function diagnosticsExample(): Promise<void> {
   console.log('1. Processing DM1 Messages (Active DTCs)');
   console.log('─'.repeat(40));
 
-  // DM1 format: Byte 0 = lamp status, Bytes 1-4 = DTC 1, Bytes 5-8 = DTC 2
-  // Lamp status bits: Bit 2=MIL, Bit 3=Flash, Bit 5=Amber, Bit 6=Protect
-  // DTC format: Bytes 0-2 = SPN (21 bits), Byte 2 bit 5 = CM, Byte 3 = FMI (5 bits) + OC (3 bits)
-
-  // Example DM1: Device at SA=0x01, MIL lamp on, SPN=6393 (Engine Speed), FMI=9 (Condition Exists)
-  // Byte 0: 0x04 (MIL bit set)
-  // Bytes 1-4: SPN 6393 = 0x18E9, little-endian = [0xE9, 0x18, 0x00, FMI=0x09]
-  const dm1Data1 = [0x04, 0xe9, 0x18, 0x00, 0x09, 0x00, 0x00, 0x00];
+  // Two lamp bytes, one modern DTC, then two padding bytes.
+  // MIL on. Engine speed (SPN 190), abnormal update rate (FMI 9), one occurrence.
+  const dm1Data1 = [64, 255, 190, 0, 9, 1, 255, 255];
   const msg1 = dm.processDM1(0x01, dm1Data1);
 
   if (msg1) {
@@ -50,15 +45,9 @@ async function diagnosticsExample(): Promise<void> {
   console.log('\n2. Processing Multiple Devices');
   console.log('─'.repeat(40));
 
-  // Device 0x02: Different fault
-  // SPN=26 (Engine Coolant Temperature), FMI=1 (Below Normal)
-  const dm1Data2 = [0x00, 0x1a, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00];
-  dm.processDM1(0x02, dm1Data2);
-
-  // Device 0x03: Multiple flags
-  // Amber + Protect lamps, SPN=4794 (DEF Tank Level), FMI=0 (Above Normal)
-  const dm1Data3 = [0x60, 0xaa, 0x12, 0x00, 0x00, 0x00, 0x00, 0x00];
-  dm.processDM1(0x03, dm1Data3);
+  // Coolant temperature, below normal. Then a second ECU with two lamps on.
+  dm.processDM1(2, [0, 255, 110, 0, 1, 1, 255, 255]);
+  dm.processDM1(3, [5, 255, 96, 0, 0, 1, 255, 255]);
 
   // ========== 3. Diagnostic Summary ==========
   console.log('\n3. Diagnostic Summary');
@@ -99,12 +88,11 @@ async function diagnosticsExample(): Promise<void> {
   console.log('─'.repeat(40));
 
   // Simulate DM2: Historical fault that's no longer active
-  const dm2Data = [0x00, 0x1a, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00];
-  const dm2Msg = dm.processDM1(0x01, dm2Data); // Using processDM1 for this example
+  const dm2Msg = dm.processDM2(1, [0, 255, 110, 0, 2, 1, 255, 255]);
 
   if (dm2Msg) {
     console.log(`Device SA=0x${dm2Msg.sourceAddress.toString(16).toUpperCase().padStart(2, '0')}`);
-    console.log(`Previously Active DTCs: ${dm2Msg.activeDTCs.length}`);
+    console.log(`Previously Active DTCs: ${dm2Msg.previouslyActiveDTCs.length}`);
   }
 
   console.log('\n✅ Diagnostics example completed');

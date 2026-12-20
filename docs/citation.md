@@ -6,7 +6,7 @@ A **Zenodo DOI is not yet available**. When the maintainer archives the first Gi
 
 ## Software citation (recommended)
 
-> Tripathi, M. M. (2026). _Embedded32: Open-source TypeScript platform for CAN, J1939, and ECU simulation education_ (Version 1.0.0) [Computer software]. https://github.com/Mukesh-SCS/Embedded32
+> Tripathi, M. M. (2026). _Embedded32: Open-source TypeScript platform for CAN, J1939, and ECU simulation education_ (Version 2.0.0) [Computer software]. https://github.com/Mukesh-SCS/Embedded32
 
 Documentation site (after GitHub Pages deploy): https://mukesh-scs.github.io/Embedded32/
 
@@ -17,7 +17,7 @@ Documentation site (after GitHub Pages deploy): https://mukesh-scs.github.io/Emb
   author       = {Tripathi, Mukesh Mani},
   title        = {Embedded32: Open-source TypeScript platform for CAN, J1939, and ECU simulation education},
   year         = {2026},
-  version      = {1.0.0},
+  version      = {2.0.0},
   url          = {https://github.com/Mukesh-SCS/Embedded32},
   license      = {MIT},
   note         = {DOI pending first Zenodo archive; cite version tag or commit for reproducibility}
@@ -36,7 +36,7 @@ and remove the `note` field.
 
 Until a version DOI exists, cite the **Git tag and commit**:
 
-> Tripathi, M. M. (2026). Embedded32 v1.0.0, commit `<full-sha>`, https://github.com/Mukesh-SCS/Embedded32/tree/v1.0.0
+> Tripathi, M. M. (2026). Embedded32 v2.0.0, commit `<full-sha>`, https://github.com/Mukesh-SCS/Embedded32/tree/v2.0.0
 
 Students and researchers should record the commit hash they used (`git rev-parse HEAD`) in lab reports.
 
@@ -44,7 +44,7 @@ Students and researchers should record the commit hash they used (`git rev-parse
 
 Four labs ship under `labs/` with starter code, rubrics, and verified solutions. Example:
 
-> Tripathi, M. M. (2026). Embedded32 Lab 02: J1939 messaging, in _Embedded32_ (Version 1.0.0), `labs/lab-02-j1939-messaging/`, https://github.com/Mukesh-SCS/Embedded32
+> Tripathi, M. M. (2026). Embedded32 Lab 02: J1939 messaging, in _Embedded32_ (Version 2.0.0), `labs/lab-02-j1939-messaging/`, https://github.com/Mukesh-SCS/Embedded32
 
 | Lab   | Suggested short name                                           |
 | ----- | -------------------------------------------------------------- |
@@ -62,7 +62,7 @@ Four labs ship under `labs/` with starter code, rubrics, and verified solutions.
 
 Example:
 
-> Embedded32 synthetic trace `normal-operation.json`, Embedded32 repository v1.0.0, `examples/traces/`
+> Embedded32 synthetic trace `normal-operation.json`, Embedded32 repository v2.0.0, `examples/traces/`
 
 ## DOI status
 
@@ -70,7 +70,7 @@ Example:
 | -------------------------------- | --------------------------------- |
 | Zenodo GitHub integration        | **Not configured** (owner action) |
 | Concept DOI (all versions)       | **Not issued**                    |
-| Version DOI for v1.0.0           | **Not issued**                    |
+| Version DOI for v2.0.0           | **Not issued**                    |
 | `CITATION.cff` `identifiers.doi` | **Absent** until real DOI exists  |
 
 Maintainers: [maintainers/zenodo-release.md](./maintainers/zenodo-release.md)

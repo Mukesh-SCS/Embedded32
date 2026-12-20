@@ -26,9 +26,9 @@ export default function PackagesIndexPage() {
           @embedded32 packages
         </h1>
         <p className="lead">
-          Ten public npm packages are maintained in this monorepo at version <code>1.0.0</code>.
-          Source is available via GitHub and local workspace install. Publishing to the public npm
-          registry requires maintainer approval - see the{' '}
+          Ten public npm packages are maintained in this monorepo under the <code>@embedded32</code>{' '}
+          scope. Source is available via GitHub and local workspace install. Publishing to the
+          public npm registry requires maintainer approval - see the{' '}
           <Link href="/docs/package-guide">package selection guide</Link>.
         </p>
 

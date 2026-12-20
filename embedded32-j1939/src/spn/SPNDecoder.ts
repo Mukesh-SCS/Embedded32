@@ -8,8 +8,7 @@
  * - Bitfield extraction
  * - Offset and resolution handling
  *
- * Full J1939-71 database contains 8000+ SPNs.
- * This is a starter set of 50+ common automotive SPNs.
+ * This educational subset covers the signals below.
  */
 
 /**
@@ -46,6 +45,28 @@ export interface DecodedSPNValue {
  * SPN Database (Phase 1 - Common SPNs)
  * Full J1939-71 database with 8000+ SPNs is planned for Phase 2
  */
+function metric(
+  spn: number,
+  name: string,
+  units: string,
+  length: 1 | 2,
+  resolution: number,
+  offset = 0
+): SPNInfo {
+  return {
+    spn,
+    name,
+    units,
+    length,
+    resolution,
+    offset,
+    minValue: offset,
+    maxValue: (length === 1 ? 250 : 0xfaff) * resolution + offset,
+    byteOrder: 'little-endian',
+    faultCodes: [],
+  };
+}
+
 const SPN_DATABASE: Record<number, SPNInfo> = {
   // Engine RPM / Speed
   190: {
@@ -61,170 +82,20 @@ const SPN_DATABASE: Record<number, SPNInfo> = {
     faultCodes: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
   },
 
-  // Temperature Sensors
-  26: {
-    spn: 26,
-    name: 'Engine Coolant Temperature',
-    units: '°C',
-    resolution: 0.03125,
-    offset: -273,
-    minValue: -40,
-    maxValue: 85,
-    length: 1,
-    byteOrder: 'little-endian',
-    faultCodes: [0, 1, 2, 3, 4, 5],
-  },
-
-  110: {
-    spn: 110,
-    name: 'Barometric Pressure',
-    units: 'kPa',
-    resolution: 0.5,
-    offset: 0,
-    minValue: 0,
-    maxValue: 125,
-    length: 1,
-    byteOrder: 'little-endian',
-    faultCodes: [0, 1, 2, 3],
-  },
-
-  // Load and Torque
-  84: {
-    spn: 84,
-    name: 'Engine Load Current Value',
-    units: '%',
-    resolution: 0.4,
-    offset: 0,
-    minValue: 0,
-    maxValue: 100,
-    length: 1,
-    byteOrder: 'little-endian',
-    faultCodes: [0, 1, 2, 3],
-  },
-
-  // Fuel
-  513: {
-    spn: 513,
-    name: 'Fuel Rate',
-    units: 'L/h',
-    resolution: 0.05,
-    offset: 0,
-    minValue: 0,
-    maxValue: 3212.75,
-    length: 2,
-    byteOrder: 'little-endian',
-    faultCodes: [0, 1, 2, 3, 4],
-  },
-
-  // Electrical
-  1048: {
-    spn: 1048,
-    name: 'Net Battery Voltage',
-    units: 'V',
-    resolution: 0.05,
-    offset: 0,
-    minValue: 0,
-    maxValue: 3212.75,
-    length: 2,
-    byteOrder: 'little-endian',
-    faultCodes: [0, 1, 2, 3],
-  },
-
-  // Aftertreatment
-  4794: {
-    spn: 4794,
-    name: 'Diesel Exhaust Fluid (DEF) Tank Level',
-    units: '%',
-    resolution: 0.4,
-    offset: 0,
-    minValue: 0,
-    maxValue: 100,
-    length: 1,
-    byteOrder: 'little-endian',
-    faultCodes: [0, 1, 2, 3],
-  },
-
-  4765: {
-    spn: 4765,
-    name: 'Diesel Particulate Filter (DPF) Active Regeneration Status',
-    units: 'status',
-    resolution: 1,
-    offset: 0,
-    minValue: 0,
-    maxValue: 7,
-    length: 1,
-    byteOrder: 'little-endian',
-    faultCodes: [0, 1, 2, 3],
-  },
-
-  // Turbo
-  7331: {
-    spn: 7331,
-    name: 'Turbocharger Compressor Inlet Temperature',
-    units: '°C',
-    resolution: 0.03125,
-    offset: -273,
-    minValue: -40,
-    maxValue: 210,
-    length: 1,
-    byteOrder: 'little-endian',
-    faultCodes: [0, 1, 2, 3, 4],
-  },
-
-  // EGR
-  9286: {
-    spn: 9286,
-    name: 'Commanded Exhaust Gas Recirculation (EGR) Valve Position',
-    units: '%',
-    resolution: 0.4,
-    offset: 0,
-    minValue: 0,
-    maxValue: 100,
-    length: 1,
-    byteOrder: 'little-endian',
-    faultCodes: [0, 1, 2, 3],
-  },
-
-  9287: {
-    spn: 9287,
-    name: 'Actual Exhaust Gas Recirculation (EGR) Valve Position',
-    units: '%',
-    resolution: 0.4,
-    offset: 0,
-    minValue: 0,
-    maxValue: 100,
-    length: 1,
-    byteOrder: 'little-endian',
-    faultCodes: [0, 1, 2, 3],
-  },
-
-  // Transmission / Vehicle Speed
-  100: {
-    spn: 100,
-    name: 'Vehicle Speed',
-    units: 'km/h',
-    resolution: 0.01,
-    offset: 0,
-    minValue: 0,
-    maxValue: 655.35,
-    length: 2,
-    byteOrder: 'little-endian',
-    faultCodes: [0, 1, 2, 3],
-  },
-
-  // Throttle / Pedal
-  486: {
-    spn: 486,
-    name: 'Throttle Position',
-    units: '%',
-    resolution: 0.4,
-    offset: 0,
-    minValue: 0,
-    maxValue: 100,
-    length: 1,
-    byteOrder: 'little-endian',
-    faultCodes: [0, 1, 2, 3],
-  },
+  110: metric(110, 'Engine Coolant Temperature', '°C', 1, 1, -40),
+  108: metric(108, 'Barometric Pressure', 'kPa', 1, 0.5),
+  84: metric(84, 'Wheel-Based Vehicle Speed', 'km/h', 2, 1 / 256),
+  513: metric(513, 'Actual Engine Percent Torque', '%', 1, 1, -125),
+  512: metric(512, 'Driver Demand Engine Percent Torque', '%', 1, 1, -125),
+  100: metric(100, 'Engine Oil Pressure', 'kPa', 1, 4),
+  92: metric(92, 'Engine Percent Load at Current Speed', '%', 1, 1),
+  183: metric(183, 'Engine Fuel Rate', 'L/h', 2, 0.05),
+  168: metric(168, 'Battery Potential', 'V', 2, 0.05),
+  191: metric(191, 'Transmission Output Shaft Speed', 'rpm', 2, 0.125),
+  523: metric(523, 'Transmission Current Gear', 'gear', 1, 1, -125),
+  524: metric(524, 'Transmission Selected Gear', 'gear', 1, 1, -125),
+  96: metric(96, 'Fuel Level 1', '%', 1, 0.4),
+  91: metric(91, 'Accelerator Pedal Position 1', '%', 1, 0.4),
 };
 
 /**
@@ -281,13 +152,17 @@ export function decodeSPNValue(
     }
   }
 
-  // Check for error conditions
-  const maxRawValue = (1 << (info.length * 8)) - 1;
-  const isError = rawValue === maxRawValue; // 0xFF, 0xFFFF, etc. = not available
-  const isValid = !isError && rawValue >= 0;
-
-  // Apply scaling and offset
   const scaledValue = rawValue * info.resolution + info.offset;
+  const isValid =
+    Number.isInteger(startByte) &&
+    startByte >= 0 &&
+    endByte === startByte + info.length &&
+    Array.from(bytes.slice(startByte, endByte)).every(
+      (b) => Number.isInteger(b) && b >= 0 && b <= 255
+    ) &&
+    scaledValue >= info.minValue &&
+    scaledValue <= info.maxValue;
+  const isError = !isValid;
 
   return {
     spn,
@@ -344,26 +219,27 @@ export function describeFMI(fmi: number): string {
   const fmiDescriptions: Record<number, string> = {
     0: 'Data Valid But Above Normal Operating Range',
     1: 'Data Valid But Below Normal Operating Range',
-    2: 'Data Spikes Above Normal',
-    3: 'Data Spikes Below Normal',
-    4: 'Abnormal Rate of Change',
-    5: 'Abnormal Frequency',
-    6: 'Abnormal Duration/Timing',
-    7: 'Abnormal Update Rate',
-    8: 'Abnormal Behavior',
-    9: 'Condition Exists',
-    10: 'Recovery Time Too Long',
-    11: 'Reserved',
-    12: 'Bad Intelligent Device or Processor',
-    13: 'Bad Calibration',
-    14: 'Reserved',
-    15: 'Condition Cannot Be Determined',
-    16: 'Device Not Initialized',
-    17: 'System Nonfunctional',
-    18: 'Solenoid A Inoperative',
-    19: 'Solenoid B Inoperative',
-    20: 'CAN Gateway Timeout',
-    21: 'CAN Termination Resistor Failure',
+    2: 'Erratic or intermittent data',
+    3: 'Voltage above normal',
+    4: 'Voltage below normal',
+    5: 'Current below normal',
+    6: 'Current above normal',
+    7: 'Mechanical system not responding',
+    8: 'Abnormal frequency or pulse width',
+    9: 'Abnormal update rate',
+    10: 'Abnormal rate of change',
+    11: 'Root cause unknown',
+    12: 'Faulty device or component',
+    13: 'Out of calibration',
+    14: 'Special instructions',
+    15: 'Above normal, least severe',
+    16: 'Above normal, moderate',
+    17: 'Below normal, least severe',
+    18: 'Below normal, moderate',
+    19: 'Network data error',
+    20: 'Data drifted high',
+    21: 'Data drifted low',
+    31: 'Condition exists',
   };
 
   return fmiDescriptions[fmi] || `Reserved FMI ${fmi}`;

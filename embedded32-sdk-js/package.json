@@ -1,6 +1,6 @@
 {
   "name": "@embedded32/sdk-js",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "description": "JavaScript/TypeScript client SDK for J1939 learning and virtual CAN transport",
   "type": "module",
   "main": "./dist/index.js",
@@ -25,7 +25,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "clean": "node ../scripts/clean-dist.mjs",
     "prepack": "node ../scripts/copy-license.mjs && npm run build",
-    "test": "npx jest --passWithNoTests",
+    "test": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js",
     "dev": "tsc --watch",
     "example": "npx ts-node examples/engine-monitor.ts"
   },
@@ -41,7 +41,7 @@
   "author": "Mukesh Mani Tripathi",
   "license": "MIT",
   "dependencies": {
-    "@embedded32/j1939": "^1.0.1"
+    "@embedded32/j1939": "^2.0.0"
   },
   "devDependencies": {
     "@types/jest": "^29.0.0",

@@ -105,7 +105,6 @@ export class DeterministicScheduler extends EventEmitter implements ISimSchedule
    * Execute one tick
    */
   private executeTick(): void {
-    const previousNowMs = this.nowMs;
     this.nowMs += this.tickMs;
     const deltaMs = this.tickMs;
 

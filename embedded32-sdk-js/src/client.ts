@@ -9,7 +9,6 @@ import { EventEmitter } from 'events';
 import type {
   IJ1939Client,
   J1939ClientConfig,
-  J1939Message,
   PGNData,
   PGNHandler,
   ITransport,
@@ -17,7 +16,7 @@ import type {
 } from './types.js';
 import { PGN } from './types.js';
 import { VirtualTransport } from './transport/index.js';
-import { decodeFrame, encodeFrame, buildJ1939Id, encodePGNData } from './j1939/index.js';
+import { decodeFrame, encodeFrame, buildJ1939Id } from './j1939/index.js';
 
 /**
  * J1939 Client

@@ -1,6 +1,6 @@
 {
   "name": "embedded32",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "Embedded32 Platform - Monorepo workspace",
   "type": "module",
@@ -23,14 +23,14 @@
   ],
   "scripts": {
     "build": "lerna run build",
-    "test": "lerna run test",
-    "typecheck": "lerna run typecheck",
+    "test": "lerna run test && npm run test -w @embedded32/demo && npm run test:lab",
+    "typecheck": "lerna run typecheck && npm run typecheck -w @embedded32/demo",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "clean": "lerna run clean --ignore @embedded32/sdk-c --ignore @embedded32/sdk-python",
-    "bootstrap": "lerna bootstrap",
-    "publish-packages": "lerna publish --yes",
+    "bootstrap": "npm ci",
+    "publish-packages": "lerna publish from-package",
     "release:dry-run": "node scripts/release-dry-run.mjs",
     "audit:packages": "node scripts/audit-packages.mjs",
     "test:package-install": "node scripts/smoke-install-packages.mjs",
@@ -50,7 +50,11 @@
     "seed:issues": "node scripts/seed-contributor-issues.mjs",
     "verify": "npm run lint && npm run typecheck && npm run test && npm run build && npm run audit:packages && npm run test:package-install && npm run test:labs && npm run test:examples && npm run test:docs && npm run test:docs-status && npm run test:citation && npm run test:evidence && npm run validate:upgrade",
     "predocs:api": "npm run build",
-    "docs:api": "typedoc --options typedoc.json"
+    "docs:api": "typedoc --options typedoc.json",
+    "build:lab": "node scripts/build-lab.mjs",
+    "test:lab": "tsc -p apps/vehicle-lab && node scripts/build-lab.mjs --check",
+    "lab": "node scripts/build-lab.mjs && node -e \"console.log('Open apps/site/public/vehicle-lab.html in your browser')\"",
+    "site": "npm run dev -w @embedded32/site"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.12.1",
@@ -64,6 +68,8 @@
     "lerna": "^9.0.7",
     "prettier": "^3.0.0",
     "serve": "^14.2.4",
+    "serve-handler": "6.1.7",
+    "tsx": "4.23.16",
     "typedoc": "^0.28.19",
     "typescript": "~5.8.3",
     "typescript-eslint": "^8.0.0",

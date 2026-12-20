@@ -8,22 +8,15 @@
 import type { CANFrame, J1939Message, PGNData } from '../types.js';
 import { PGN } from '../types.js';
 
-/**
- * PGN Database (minimal set for SDK)
- * Extended from @embedded32/j1939 definitions
- */
-const PGN_DATABASE: Record<number, { name: string; length: number }> = {
-  0x00ea00: { name: 'Request', length: 3 },
-  0x00ee00: { name: 'Address Claimed', length: 8 },
-  0x00f004: { name: 'Electronic Engine Controller 1 (EEC1)', length: 8 },
-  0x00f003: { name: 'Electronic Transmission Controller 1 (ETC1)', length: 8 },
-  0x00f000: { name: 'Proprietary Transmission Status', length: 8 },
-  0x00feee: { name: 'Engine Temperature 1 (ET1)', length: 8 },
-  0x00fef2: { name: 'Fuel Economy (FE)', length: 8 },
-  0x00feca: { name: 'DM1 - Active Diagnostic Trouble Codes', length: 8 },
-  0x00fecb: { name: 'DM2 - Previously Active DTCs', length: 8 },
-  0x00ef00: { name: 'Engine Control Command (Proprietary B)', length: 8 },
-};
+import {
+  parseJ1939Id as parse,
+  buildJ1939Id as build,
+  getPGNInfo,
+  decodeDiagnosticPayload,
+  decodeSPNValue,
+  encodeEEC1,
+  encodeET1,
+} from '@embedded32/j1939';
 
 /**
  * Parse a J1939 extended CAN ID
@@ -35,40 +28,13 @@ export function parseJ1939Id(canId: number): {
   destinationAddress: number;
   pdu1: boolean;
 } {
-  // J1939 29-bit ID format:
-  // Bits 28-26: Priority (3 bits)
-  // Bits 25-24: Reserved/EDP/DP (2 bits)
-  // Bits 23-16: PF (PDU Format, 8 bits)
-  // Bits 15-8:  PS (PDU Specific, 8 bits)
-  // Bits 7-0:   SA (Source Address, 8 bits)
-
-  const priority = (canId >> 26) & 0x07;
-  const pf = (canId >> 16) & 0xff;
-  const ps = (canId >> 8) & 0xff;
-  const sa = canId & 0xff;
-
-  let pgn: number;
-  let da: number;
-  let pdu1: boolean;
-
-  if (pf < 240) {
-    // PDU1 format - destination specific
-    pgn = pf << 8;
-    da = ps;
-    pdu1 = true;
-  } else {
-    // PDU2 format - broadcast
-    pgn = (pf << 8) | ps;
-    da = 0xff;
-    pdu1 = false;
-  }
-
+  const { priority, pgn, sa, pf, ps } = parse(canId);
   return {
     priority,
     pgn,
     sourceAddress: sa,
-    destinationAddress: da,
-    pdu1,
+    destinationAddress: pf < 240 ? ps : 255,
+    pdu1: pf < 240,
   };
 }
 
@@ -81,30 +47,14 @@ export function buildJ1939Id(
   priority: number = 6,
   destinationAddress: number = 0xff
 ): number {
-  const pf = (pgn >> 8) & 0xff;
-  const ps = pgn & 0xff;
-
-  let canId = (priority & 0x07) << 26;
-  canId |= pf << 16;
-
-  if (pf < 240) {
-    // PDU1 - use destination address as PS
-    canId |= destinationAddress << 8;
-  } else {
-    // PDU2 - use PS from PGN
-    canId |= ps << 8;
-  }
-
-  canId |= sourceAddress;
-
-  return canId;
+  return build({ priority, pgn, sa: sourceAddress, da: destinationAddress });
 }
 
 /**
  * Get PGN name from database
  */
 export function getPGNName(pgn: number): string {
-  const entry = PGN_DATABASE[pgn];
+  const entry = getPGNInfo(pgn);
   return entry?.name || `Unknown (0x${pgn.toString(16).toUpperCase()})`;
 }
 
@@ -117,37 +67,26 @@ export function decodeSPNs(
 ): Record<string, number | string | boolean> {
   const spns: Record<string, number | string | boolean> = {};
 
+  const read = (key: string, spn: number, i: number) => {
+    const v = decodeSPNValue(spn, Array.from(data), i);
+    if (v.isValid) spns[key] = v.value;
+  };
   switch (pgn) {
-    case PGN.EEC1: // 0xF004 - Electronic Engine Controller 1
-      // Byte 3-4: Engine Speed (0.125 rpm/bit)
-      if (data.length >= 5) {
-        const rawSpeed = data[3] | (data[4] << 8);
-        spns.engineSpeed = rawSpeed * 0.125;
-      }
-      // Byte 2: Driver's Demand Engine Torque (% - 125)
-      if (data.length >= 3) {
-        spns.torque = data[2] - 125;
-      }
+    case PGN.EEC1:
+      read('engineSpeed', 190, 3);
+      read('torque', 513, 2);
       break;
-
-    case PGN.ET1: // 0xFEEE - Engine Temperature 1
-      // Byte 0: Engine Coolant Temperature (°C - 40)
-      if (data.length >= 1) {
-        spns.coolantTemp = data[0] - 40;
-      }
+    case PGN.ET1:
+      read('coolantTemp', 110, 0);
       break;
-
-    case PGN.ETC1: // 0xF003 - Electronic Transmission Controller 1
-    case 0xf000: // Proprietary Transmission Status
-      // Byte 0-1: Transmission Output Shaft Speed
-      if (data.length >= 2) {
-        const rawSpeed = data[0] | (data[1] << 8);
-        spns.outputShaftSpeed = rawSpeed * 0.125;
-      }
-      // Custom: Byte 4 = gear
-      if (data.length >= 5) {
-        spns.gear = data[4];
-      }
+    case PGN.ETC1:
+      read('outputShaftSpeed', 191, 1);
+      break;
+    case PGN.ETC2:
+      read('gear', 523, 3);
+      break;
+    case PGN.CCVS1:
+      read('vehicleSpeed', 84, 1);
       break;
 
     case PGN.REQUEST: // 0xEA00 - Request
@@ -168,13 +107,17 @@ export function decodeSPNs(
       }
       break;
 
-    case PGN.DM1: // 0xFECA - DM1
-      if (data.length >= 5) {
+    case PGN.DM1:
+    case PGN.DM2: {
+      const message = decodeDiagnosticPayload(Array.from(data));
+      if (message) {
         spns.lampStatus = data[0];
-        spns.spn = data[2] | (data[3] << 8) | ((data[4] & 0xe0) << 11);
-        spns.fmi = data[4] & 0x1f;
+        const first = message.dtcs[0];
+        if (first && !first.cm)
+          Object.assign(spns, { spn: first.spn, fmi: first.fmi, occurrence: first.oc });
       }
       break;
+    }
   }
 
   return spns;
@@ -207,19 +150,10 @@ export function encodePGNData(pgn: number, data: PGNData): Uint8Array {
       bytes[7] = 0xff;
       break;
 
-    case PGN.EEC1: // 0xF004 - EEC1
-      const rpm = data.engineSpeed || 0;
-      const scaledRpm = Math.round(rpm / 0.125);
-      bytes[0] = 0xf0; // Torque mode
-      bytes[1] = 0xff;
-      bytes[2] = ((data.torque as number) || 0) + 125;
-      bytes[3] = scaledRpm & 0xff;
-      bytes[4] = (scaledRpm >> 8) & 0xff;
-      break;
-
-    case PGN.ET1: // 0xFEEE - Engine Temperature
-      bytes[0] = ((data.coolantTemp as number) || 0) + 40;
-      break;
+    case PGN.EEC1:
+      return Uint8Array.from(encodeEEC1(data.engineSpeed ?? 0, data.torque as number | undefined));
+    case PGN.ET1:
+      return Uint8Array.from(encodeET1((data.coolantTemp as number) ?? 0));
   }
 
   return bytes;
@@ -240,7 +174,7 @@ export function decodeFrame(frame: CANFrame): J1939Message {
     priority: parsed.priority,
     spns: decodeSPNs(parsed.pgn, data),
     raw: data,
-    timestamp: frame.timestamp || Date.now(),
+    timestamp: frame.timestamp ?? Date.now(),
   };
 }
 

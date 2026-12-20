@@ -15,14 +15,14 @@ export const TRACES: Trace[] = [
         "id": "0x18F00400",
         "extended": true,
         "data": [
-          0,
-          0,
-          0,
+          255,
+          255,
           125,
           64,
           31,
-          0,
-          0
+          255,
+          255,
+          255
         ]
       },
       {
@@ -30,14 +30,14 @@ export const TRACES: Trace[] = [
         "id": "0x18F00003",
         "extended": true,
         "data": [
-          160,
-          1,
-          128,
-          1,
-          0,
           255,
-          128,
-          128
+          0,
+          25,
+          255,
+          255,
+          255,
+          255,
+          255
         ]
       },
       {
@@ -60,14 +60,14 @@ export const TRACES: Trace[] = [
         "id": "0x18F00400",
         "extended": true,
         "data": [
-          0,
-          0,
-          0,
+          255,
+          255,
           125,
           65,
           31,
-          0,
-          0
+          255,
+          255,
+          255
         ]
       }
     ]
@@ -99,13 +99,13 @@ export const TRACES: Trace[] = [
         "extended": true,
         "data": [
           4,
-          26,
+          255,
+          110,
           0,
-          0,
-          32,
-          0,
-          0,
-          0
+          16,
+          1,
+          255,
+          255
         ]
       },
       {
@@ -113,14 +113,14 @@ export const TRACES: Trace[] = [
         "id": "0x18F00400",
         "extended": true,
         "data": [
-          0,
-          0,
-          0,
+          255,
+          255,
           100,
           50,
           20,
-          0,
-          0
+          255,
+          255,
+          255
         ]
       }
     ]
@@ -129,7 +129,7 @@ export const TRACES: Trace[] = [
     "format": "embedded32-trace-v1",
     "source": "synthetic",
     "scenario": "sensor-failure",
-    "description": "Barometric pressure SPN reports erratic above-normal reading",
+    "description": "Barometric pressure is unavailable with a sensor fault",
     "frames": [
       {
         "timestampMs": 0,
@@ -152,13 +152,13 @@ export const TRACES: Trace[] = [
         "extended": true,
         "data": [
           4,
-          110,
+          255,
+          108,
           0,
-          0,
-          0,
-          0,
-          0,
-          0
+          2,
+          1,
+          255,
+          255
         ]
       }
     ]
@@ -174,14 +174,14 @@ export const TRACES: Trace[] = [
         "id": "0x18F00400",
         "extended": true,
         "data": [
-          0,
-          0,
-          0,
+          255,
+          255,
           125,
           40,
           20,
-          0,
-          0
+          255,
+          255,
+          255
         ]
       },
       {
@@ -189,14 +189,14 @@ export const TRACES: Trace[] = [
         "id": "0x18F00003",
         "extended": true,
         "data": [
-          100,
-          0,
-          100,
-          0,
-          0,
           255,
-          125,
-          125
+          0,
+          25,
+          255,
+          255,
+          255,
+          255,
+          255
         ]
       },
       {
@@ -204,14 +204,14 @@ export const TRACES: Trace[] = [
         "id": "0x18F00400",
         "extended": true,
         "data": [
-          0,
-          0,
-          0,
+          255,
+          255,
           125,
           41,
           20,
-          0,
-          0
+          255,
+          255,
+          255
         ]
       },
       {
@@ -219,14 +219,14 @@ export const TRACES: Trace[] = [
         "id": "0x18F00003",
         "extended": true,
         "data": [
-          101,
-          0,
-          101,
-          0,
-          0,
           255,
-          125,
-          125
+          0,
+          25,
+          255,
+          255,
+          255,
+          255,
+          255
         ]
       },
       {
@@ -234,14 +234,14 @@ export const TRACES: Trace[] = [
         "id": "0x18F00400",
         "extended": true,
         "data": [
-          0,
-          0,
-          0,
+          255,
+          255,
           125,
           42,
           20,
-          0,
-          0
+          255,
+          255,
+          255
         ]
       },
       {
@@ -249,14 +249,14 @@ export const TRACES: Trace[] = [
         "id": "0x18F00003",
         "extended": true,
         "data": [
-          102,
-          0,
-          102,
-          0,
-          0,
           255,
-          125,
-          125
+          0,
+          25,
+          255,
+          255,
+          255,
+          255,
+          255
         ]
       },
       {
@@ -264,14 +264,14 @@ export const TRACES: Trace[] = [
         "id": "0x18F00400",
         "extended": true,
         "data": [
-          0,
-          0,
-          0,
+          255,
+          255,
           125,
           43,
           20,
-          0,
-          0
+          255,
+          255,
+          255
         ]
       },
       {
@@ -279,14 +279,14 @@ export const TRACES: Trace[] = [
         "id": "0x18F00003",
         "extended": true,
         "data": [
-          103,
-          0,
-          103,
-          0,
-          0,
           255,
-          125,
-          125
+          0,
+          25,
+          255,
+          255,
+          255,
+          255,
+          255
         ]
       }
     ]
@@ -332,14 +332,14 @@ export const TRACES: Trace[] = [
         "id": "0x18F00400",
         "extended": true,
         "data": [
-          0,
-          0,
-          0,
+          255,
+          255,
           125,
           40,
           25,
-          0,
-          0
+          255,
+          255,
+          255
         ]
       }
     ]
@@ -356,7 +356,7 @@ export const TRACES: Trace[] = [
         "extended": true,
         "data": [
           32,
-          16,
+          18,
           0,
           3,
           255,
@@ -366,45 +366,45 @@ export const TRACES: Trace[] = [
         ]
       },
       {
-        "timestampMs": 20,
+        "timestampMs": 50,
         "id": "0x18EBFF00",
         "extended": true,
         "data": [
           1,
-          1,
-          2,
-          3,
           4,
-          5,
-          6,
-          7
+          255,
+          110,
+          0,
+          16,
+          1,
+          190
         ]
       },
       {
-        "timestampMs": 40,
+        "timestampMs": 100,
         "id": "0x18EBFF00",
         "extended": true,
         "data": [
           2,
-          8,
+          0,
           9,
-          10,
-          11,
-          12,
-          13,
-          14
+          1,
+          108,
+          0,
+          2,
+          1
         ]
       },
       {
-        "timestampMs": 60,
+        "timestampMs": 150,
         "id": "0x18EBFF00",
         "extended": true,
         "data": [
           3,
-          15,
-          16,
-          255,
-          255,
+          84,
+          0,
+          2,
+          1,
           255,
           255,
           255

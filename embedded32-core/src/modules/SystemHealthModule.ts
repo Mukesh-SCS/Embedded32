@@ -26,17 +26,17 @@ export class SystemHealthModule extends BaseModule {
     this.log('System Health Monitor started');
 
     // Listen to heartbeats from other modules
-    this.bus.subscribe('system.heartbeat', (msg: any) => {
-      const moduleName = msg.payload?.module || 'unknown';
-      this.heartbeats.set(moduleName, { lastSeen: Date.now() });
-    });
-
+    this.bus.subscribe('system.heartbeat', this.heartbeat);
     // Periodic health sampling
     this.healthInterval = this.scheduler.every(this.healthSampleMs, () => this.sampleHealth());
 
     // Periodic heartbeat supervision
     this.heartbeatCheckInterval = this.scheduler.every(1000, () => this.checkHeartbeats());
   }
+
+  private readonly heartbeat = (msg: { payload?: { module?: string } }) => {
+    this.heartbeats.set(msg.payload?.module || 'unknown', { lastSeen: Date.now() });
+  };
 
   private sampleHealth() {
     const load = os.loadavg()[0]; // 1-minute load average
@@ -73,6 +73,8 @@ export class SystemHealthModule extends BaseModule {
   }
 
   onStop() {
+    this.bus.unsubscribe('system.heartbeat', this.heartbeat);
+    this.heartbeats.clear();
     this.log('System Health Monitor stopped');
 
     if (this.healthInterval) {

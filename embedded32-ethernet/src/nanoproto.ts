@@ -176,7 +176,7 @@ export class J1939NanoProto {
 
     let field;
     while ((field = decoder.readField())) {
-      const [fieldNumber, wireType, value] = field;
+      const [fieldNumber, , value] = field;
 
       switch (fieldNumber) {
         case 1:

@@ -1,95 +1,63 @@
 # Embedded32
 
-**An open-source TypeScript platform for learning and experimenting with embedded runtimes, CAN communication, SAE J1939, ECU simulation, diagnostics, and connected vehicle concepts.**
+Learn how vehicles share data by changing engine speed, watching CAN frames and decoding a fault. Embedded32 is free, MIT licensed and works without a vehicle, CAN adapter or account.
 
-## Current project status
+**[Open the vehicle lab](https://mukesh-scs.github.io/Embedded32/vehicle-lab.html)** · [Replay a trace](https://mukesh-scs.github.io/Embedded32/demo/) · [Four classroom labs](labs/README.md) · [Upgrade to v2](UPDATE.md)
 
-| Area              | Status                                                                                                                  |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| **Release**       | `v1.0.0` monorepo packages (npm publish requires maintainer approval)                                                   |
-| **Maturity**      | Active development - suitable for learning, labs, and prototyping                                                       |
-| **Testing**       | Core J1939 and runtime libraries have unit tests; some packages have minimal coverage                                   |
-| **Documentation** | `apps/site/` Next.js site - local dev ready; GitHub Pages workflow ships on `main` (live URL after owner enables Pages) |
-| **Certification** | **Not** automotive-certified, safety-certified, or claimed SAE-compliant                                                |
+The online lab requires the updated GitHub Pages deployment. To start offline, download the repository ZIP, extract it and double-click `apps/site/public/vehicle-lab.html`. The file contains everything it needs. You can copy it to a classroom computer or share it with a student.
 
-Embedded32 is a teaching and experimentation platform. It is not positioned as a production-grade replacement for professional CAN tools or a complete J1939 implementation.
+[![Compare the J1939 and OBD-II bytes for 1,500 rpm](docs/engine-speed.svg)](https://mukesh-scs.github.io/Embedded32/vehicle-lab.html)
 
-## Who Embedded32 is for
+## Try this first
 
-- **Students** learning embedded systems, CAN, and vehicle networks without buying hardware first
-- **Instructors** building hardware-free or optional-SocketCAN lab modules
-- **Developers** prototyping ECU messaging, simulation, and CAN-to-MQTT bridges in TypeScript
-- **Contributors** who want a modular npm monorepo to extend with labs, docs, and examples
+1. At **1,500 rpm**, select J1939 engine speed. Bytes 4 and 5 are `E0 2E`. Read the low byte first to get `0x2EE0`, or 12,000. Multiply by 0.125 to get 1,500 rpm.
+2. Switch to **OBD-II**. The same speed is `17 70`. Here the high byte comes first, so `0x1770` gives 6,000. Divide by four. Move the RPM slider and try the calculation again.
+3. Select **Run drive**, then **Simulate overheat**. Find the coolant temperature and the active diagnostic message. In this exercise 112 °C triggers SPN 110, FMI 16.
+4. Select **Export J1939** and import the JSON in the [trace player](https://mukesh-scs.github.io/Embedded32/demo/). Pause on the warning to inspect its bytes.
 
-## What students can learn
+## Five interactive lessons
 
-- CAN identifiers, frames, payloads, filtering, and logging
-- J1939 concepts: PGN, SPN, source address, priority, encoding and decoding (subset)
-- Multi-ECU simulation on a shared virtual bus
-- Runtime scheduling, modules, and message buses
-- Diagnostic messages (DM1/DM2 subset) and fault observation
-- Bridging CAN traffic to UDP/TCP/MQTT for connected-systems labs
+| Lesson          | What you can change or inspect                                                                                        |
+| --------------- | --------------------------------------------------------------------------------------------------------------------- |
+| J1939           | Speed, RPM and coolant broadcasts, a DM1 warning, parameter group numbers (PGNs) and suspect parameter numbers (SPNs) |
+| CAN arbitration | Two simultaneous 11-bit data frame IDs and the first bit that decides priority                                        |
+| OBD-II          | Service 01 request and reply for engine speed, road speed or coolant temperature                                      |
+| UDS over ISO-TP | A sample VIN read split into a first frame, flow control and consecutive frames                                       |
+| LIN             | A simulated fan, protected identifier parity and classic versus enhanced checksums                                    |
 
-## Core capabilities
+Each lesson has a short question with feedback. The drive and fault thresholds are synthetic teaching examples. The lab does not connect to a vehicle. The package collection covers a subset of the protocols and should not be used for safety decisions or compliance testing.
 
-| Capability                                 | Packages                                     |
-| ------------------------------------------ | -------------------------------------------- |
-| CAN abstraction (mock, virtual, SocketCAN) | `@embedded32/can`                            |
-| J1939 parse/decode/transport subset        | `@embedded32/j1939`                          |
-| Embedded runtime and scheduler             | `@embedded32/core`, `@embedded32/supervisor` |
-| Multi-ECU vehicle simulation               | `@embedded32/sim`                            |
-| CAN ↔ Ethernet/MQTT bridging               | `@embedded32/bridge`, `@embedded32/ethernet` |
-| CLIs for runtime and tooling               | `@embedded32/cli`, `@embedded32/tools`       |
-| JavaScript client SDK                      | `@embedded32/sdk-js`                         |
-| Web dashboard (private, dev-only)          | `@embedded32/dashboard`                      |
+## Run the simulator locally
 
-## Documentation site
+Use Node.js 22 or 24 and npm 9 or newer. From the repository root, run the following commands.
 
-Run the Next.js docs site locally after `npm ci` and `npm run docs:api`:
-
-```bash
-cd apps/site
-npm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) for guides, labs, packages, and API reference.
-
-The site deploys to **GitHub Pages** via `.github/workflows/deploy-pages.yml`. After the owner enables Pages, it is served at `https://mukesh-scs.github.io/Embedded32/`. See [docs/deployment/GITHUB_PAGES.md](docs/deployment/GITHUB_PAGES.md).
-
-## Browser demo
-
-An interactive, **client-side** CAN/J1939 demo lives at `/demo` on the documentation site (source in `apps/demo/`). It plays synthetic traces and decodes a teaching subset of messages entirely in the browser - no server, WebSocket, or hardware required.
-
-## Fifteen-minute quickstart
-
-No CAN hardware required. From a clean clone:
-
-```bash
-git clone https://github.com/Mukesh-SCS/Embedded32.git
-cd Embedded32
+```sh
 npm ci
 npm run build
+npx embedded32-tools simulate vehicle/overheat --duration 5 --out drive.json
 ```
 
-**1. Decode a J1939 message**
+You should see engine and transmission readings and a DM1 warning. Import `drive.json` into the trace player. To run the site locally, use `npm run site` and open the demo from the homepage.
 
-```bash
-npx tsx examples/j1939-basic.ts
+| Goal                                              | Command                                                          |
+| ------------------------------------------------- | ---------------------------------------------------------------- |
+| Simulate normal operation                         | `npx embedded32-tools simulate vehicle/basic-truck --duration 5` |
+| Watch an in-process simulated bus                 | `npx embedded32-tools monitor sim --duration 3`                  |
+| Save individual JSON records for analysis         | `npx embedded32-tools log sim --duration 3 --out frames.jsonl`   |
+| Run the four classroom solutions                  | `npm run test:labs`                                              |
+| Refresh the standalone HTML after editing the lab | `npm run build:lab`                                              |
+
+Once version 2 is on npm, you can get the standalone HTML without cloning the repository.
+
+```sh
+npx --yes --package=@embedded32/tools@2.0.0 embedded32-tools lab
 ```
 
-**2. Run a multi-ECU simulation**
+Open `Embedded32-Lab.html` in your browser. For a walkthrough of your first Node.js program, see [Getting started](docs/getting-started.md).
 
-```bash
-npx embedded32-tools simulate vehicle/basic-truck
-```
+## Live dashboard
 
-**3. Use the runtime demo (optional dashboard)**
-
-```bash
-npx embedded32 demo
-```
-
-See the full walkthrough: [docs/getting-started.md](docs/getting-started.md)
+For the [local dashboard](embedded32-dashboard/README.md), start `npx embedded32-tools dashboard bridge` and run `npm run dev -w @embedded32/dashboard` in a second terminal. Choose **Connect**, start the virtual engine and change RPM. Record a fault and export it to the trace player.
 
 ## Package selection
 
@@ -102,7 +70,7 @@ See the full walkthrough: [docs/getting-started.md](docs/getting-started.md)
 | Bridge to MQTT/Ethernet | `@embedded32/bridge` + `@embedded32/ethernet` |
 | App integration         | `@embedded32/sdk-js`                          |
 
-Full guide: [docs/package-guide.md](docs/package-guide.md)
+See the [package guide](docs/package-guide.md).
 
 ## Architecture overview
 
@@ -138,7 +106,7 @@ flowchart TB
   CORE --> CAN
 ```
 
-Details: [docs/architecture.md](docs/architecture.md)
+Read the [architecture notes](docs/architecture.md).
 
 ## Hardware-free usage
 
@@ -148,27 +116,20 @@ Details: [docs/architecture.md](docs/architecture.md)
 - Examples under `examples/` and package `examples/` directories
 - Browser demo at `/demo` on the docs site (`apps/demo/`) with synthetic traces
 
-## Hardware-supported usage
+## Optional hardware
 
-| Platform     | Interface                            | Notes                                                    |
-| ------------ | ------------------------------------ | -------------------------------------------------------- |
-| Linux / WSL  | SocketCAN (`vcan0`, `can0`)          | Full driver support when `socketcan` module is installed |
-| Raspberry Pi | SocketCAN, optional GPIO via `onoff` | Documented in package READMEs                            |
-| Windows      | PCAN or gateway                      | Often via bridge/gateway rather than direct SocketCAN    |
-| macOS        | Simulation                           | Use mock/virtual paths for development                   |
-
-SocketCAN setup is optional for courses - see [docs/getting-started.md](docs/getting-started.md#optional-socketcan-linux--wsl).
+Linux SocketCAN monitoring requires a compatible kernel, the optional `socketcan` module and an existing interface. The in-memory simulator works on Windows, Linux and macOS. Physical bus access is outside the scope of the browser lab. See [Getting started](docs/getting-started.md#optional-socketcan-linux--wsl).
 
 ## Educational labs
 
-Four classroom labs ship under `labs/`:
+Four classroom labs ship under `labs/`.
 
 1. CAN communication basics
 2. J1939 messaging
 3. Multi-ECU simulation
 4. Diagnostics and fault injection
 
-Lab catalog: [labs/README.md](labs/README.md)
+See the [lab catalog](labs/README.md).
 
 ## Documentation
 
@@ -189,16 +150,9 @@ Contributions are welcome - documentation, labs, tests, and packaging improvemen
 - Run `npm run verify` before opening a pull request
 - Report bugs via [GitHub Issues](https://github.com/Mukesh-SCS/Embedded32/issues)
 
-## Project roadmap
+## Project history
 
-| Milestone  | Focus                                        | Status on upgrade branch                              |
-| ---------- | -------------------------------------------- | ----------------------------------------------------- |
-| **v1.0.x** | npm reliability, CI, docs, release, citation | Phases 1–13 complete; owner actions for npm/Pages/DOI |
-| **v1.1**   | Labs, instructor guides, traces              | Core materials shipped                                |
-| **v1.2**   | Documentation site and browser demo          | Built; Pages deploy pending owner                     |
-| **v1.3**   | Community pilots and expanded labs           | Planned                                               |
-
-Full milestone detail, phase matrix, and owner checklist: [ROADMAP.md](ROADMAP.md) and [docs/maintainers/open-source-upgrade-summary.md](docs/maintainers/open-source-upgrade-summary.md).
+See [the changelog](CHANGELOG.md) for the v2 changes and [the original roadmap](ROADMAP.md) for the earlier education project.
 
 ## Citation
 

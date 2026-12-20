@@ -154,3 +154,17 @@ describe('AddressClaimManager', () => {
     expect(ac.getAllAddresses()).toContain(0x0e);
   });
 });
+
+it('rejects false completion, preserves the destination and never broadcasts addressed long data', async () => {
+  const can = new MockCANPort();
+  const port = new J1939PortImpl(can, 3);
+  const seen: number[] = [];
+  port.on('message', (msg) => seen.push(msg.da));
+  await receive(can, PGN.TP_CM, 1, [32, 10, 0, 2, 255, 202, 254, 0]);
+  for (const seq of [1, 1, 2]) await receive(can, PGN.TP_DT, 1, [seq, 1, 2, 3, 4, 5, 6, 7]);
+  await expect(port.sendPGN(0xef00, Array(10).fill(0), 4)).rejects.toThrow(/RTS/);
+  for (const da of [2, 3])
+    await can.send({ id: buildJ1939Id({ pgn: 0xef00, sa: 1, da }), data: [1], extended: true });
+  await receive(can, PGN.EEC1, 1, [0]);
+  expect(seen).toEqual([3, 255]);
+});

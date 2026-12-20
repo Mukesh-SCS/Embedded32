@@ -23,9 +23,9 @@ export function exportDecodedCsv(frames: DecodedFrame[]): string {
     return [
       sanitizeCsvCell(f.timestampMs),
       sanitizeCsvCell(f.rawId),
-      sanitizeCsvCell(f.pgn),
+      sanitizeCsvCell(f.frameFormat === 'standard' ? '' : f.pgn),
       sanitizeCsvCell(f.pgnHex),
-      sanitizeCsvCell(f.sourceAddress),
+      sanitizeCsvCell(f.frameFormat === 'standard' ? '' : f.sourceAddress),
       sanitizeCsvCell(f.name),
       sanitizeCsvCell(signals),
     ].join(',');
@@ -50,7 +50,7 @@ function validateFrame(
     typeof f.timestampMs !== 'number' ||
     !Number.isFinite(f.timestampMs) ||
     f.timestampMs < 0 ||
-    !Number.isInteger(f.timestampMs)
+    !Number.isSafeInteger(f.timestampMs)
   ) {
     return {
       ok: false,

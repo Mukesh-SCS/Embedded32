@@ -17,10 +17,10 @@ const ABSOLUTE_PATH_PATTERNS = [/^[A-Za-z]:\\/m, /\/Users\/[^/\s]+/, /\/home\/[^
 
 function runExample(relPath) {
   const full = path.join(ROOT, relPath);
-  const result = spawnSync('npx', ['tsx', full], {
+  const result = spawnSync(process.execPath, ['--import', 'tsx', full], {
     cwd: ROOT,
     encoding: 'utf8',
-    shell: process.platform === 'win32',
+    shell: false,
     timeout: 60_000,
   });
   return {

@@ -23,28 +23,32 @@ export function FrameTable({ frames, selectedIndex, onSelect }: Props) {
     const needle = pgnFilter.trim().toLowerCase().replace(/^0x/, '');
     const saNeedle = saFilter.trim().toLowerCase().replace(/^0x/, '');
     return frames
-      .filter((f, idx) => {
+      .map((frame, originalIndex) => ({ frame, originalIndex }))
+      .filter(({ frame: f }) => {
         if (needle) {
           const match =
             f.pgnHex.toLowerCase().includes(needle) ||
             f.pgn.toString(16).includes(needle) ||
+            String(f.pgn).includes(needle) ||
             f.name.toLowerCase().includes(needle);
           if (!match) return false;
         }
-        if (saNeedle && !f.sourceAddress.toString(16).includes(saNeedle)) return false;
+        if (
+          saNeedle &&
+          (f.frameFormat === 'standard' ||
+            !f.sourceAddress.toString(16).padStart(2, '0').includes(saNeedle))
+        )
+          return false;
         if (faultOnly && !f.isFault) return false;
         if (knownOnly === 'known' && !f.isKnown) return false;
         if (knownOnly === 'unknown' && f.isKnown) return false;
         return true;
-      })
-      .map((f, _, arr) => {
-        const originalIndex = frames.indexOf(f);
-        return { frame: f, originalIndex };
       });
   }, [frames, pgnFilter, saFilter, faultOnly, knownOnly]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const pageItems = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const currentPage = Math.min(page, totalPages - 1);
+  const pageItems = filtered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
 
   return (
     <section className={styles.frameLog} data-testid="demo-frame-log">
@@ -138,7 +142,11 @@ export function FrameTable({ frames, selectedIndex, onSelect }: Props) {
                   <code>{frame.pgnHex}</code>
                 </td>
                 <td>
-                  <code>0x{frame.sourceAddress.toString(16).padStart(2, '0')}</code>
+                  <code>
+                    {frame.frameFormat === 'standard'
+                      ? 'N/A'
+                      : '0x' + frame.sourceAddress.toString(16).padStart(2, '0')}
+                  </code>
                 </td>
                 <td>
                   {frame.name}
@@ -160,16 +168,20 @@ export function FrameTable({ frames, selectedIndex, onSelect }: Props) {
 
       {filtered.length > PAGE_SIZE && (
         <div className={styles.pagination}>
-          <button type="button" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
+          <button
+            type="button"
+            disabled={currentPage === 0}
+            onClick={() => setPage(currentPage - 1)}
+          >
             Prev
           </button>
           <span>
-            Page {page + 1} / {totalPages} ({filtered.length} frames)
+            Page {currentPage + 1} / {totalPages} ({filtered.length} frames)
           </span>
           <button
             type="button"
-            disabled={page >= totalPages - 1}
-            onClick={() => setPage((p) => p + 1)}
+            disabled={currentPage >= totalPages - 1}
+            onClick={() => setPage(currentPage + 1)}
           >
             Next
           </button>

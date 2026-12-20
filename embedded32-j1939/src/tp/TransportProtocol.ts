@@ -8,12 +8,12 @@
  * PGN ranges:
  * - 0x00EC00: Transport Protocol BAM
  * - 0x00EB00: Transport Protocol Data Transfer (CT)
- * - 0x00ED00: Transport Protocol Connection Management (RTS/CTS/EndOfMessage)
+ * - 0x00EC00: Transport Protocol Connection Management (RTS/CTS/EndOfMessage)
  */
 
 export const PGN_TP_BAM = 0x00ec00; // Broadcast Announce Message
-export const PGN_TP_CT = 0x00eb00; // Continuous Transfer
-export const PGN_TP_CM = 0x00ed00; // Connection Management
+export const PGN_TP_CT = 0x00eb00; // Data Transfer
+export const PGN_TP_CM = 0x00ec00; // Connection Management
 
 export interface BAMMessage {
   messageLength: number; // Total bytes in message
@@ -44,12 +44,13 @@ export interface EndOfMessageMessage {
 
 /**
  * Parse BAM message from CAN data
- * BAM format: [PS1, PS2, Byte2, Byte3, PGN_HP, PGN_MB, PGN_LB, Reserved]
+ * Each parser consumes the full TP.CM payload, including its control byte.
  */
 export function parseBAM(data: number[]): BAMMessage {
-  const messageLength = (data[1] << 8) | data[0];
-  const numberOfPackets = data[2];
-  const pgn = (data[6] << 16) | (data[5] << 8) | data[4];
+  if (data.length !== 8 || data[0] !== 32) throw new RangeError('Invalid TP.CM BAM payload');
+  const messageLength = (data[2] << 8) | data[1];
+  const numberOfPackets = data[3];
+  const pgn = (data[7] << 16) | (data[6] << 8) | data[5];
 
   return { messageLength, numberOfPackets, pgn };
 }
@@ -58,10 +59,11 @@ export function parseBAM(data: number[]): BAMMessage {
  * Parse CTS message from CAN data
  */
 export function parseCTS(data: number[]): CTSMessage {
-  const nextPacketNumber = data[0];
+  if (data.length !== 8 || data[0] !== 17) throw new RangeError('Invalid TP.CM CTS payload');
+  const nextPacketNumber = data[2];
   const numberOfPackets = data[1];
-  const reserved = (data[3] << 8) | data[2];
-  const pgn = (data[6] << 16) | (data[5] << 8) | data[4];
+  const reserved = (data[4] << 8) | data[3];
+  const pgn = (data[7] << 16) | (data[6] << 8) | data[5];
 
   return { nextPacketNumber, numberOfPackets, reserved, pgn };
 }
@@ -70,9 +72,10 @@ export function parseCTS(data: number[]): CTSMessage {
  * Parse RTS message from CAN data
  */
 export function parseRTS(data: number[], destinationAddress: number): RTSMessage {
-  const messageLength = (data[1] << 8) | data[0];
-  const numberOfPackets = data[2];
-  const pgn = (data[6] << 16) | (data[5] << 8) | data[4];
+  if (data.length !== 8 || data[0] !== 16) throw new RangeError('Invalid TP.CM RTS payload');
+  const messageLength = (data[2] << 8) | data[1];
+  const numberOfPackets = data[3];
+  const pgn = (data[7] << 16) | (data[6] << 8) | data[5];
 
   return { messageLength, numberOfPackets, destinationAddress, pgn };
 }
@@ -81,9 +84,11 @@ export function parseRTS(data: number[], destinationAddress: number): RTSMessage
  * Parse End Of Message from CAN data
  */
 export function parseEndOfMessage(data: number[], destinationAddress: number): EndOfMessageMessage {
-  const totalMessageLength = (data[1] << 8) | data[0];
-  const totalPackets = data[2];
-  const pgn = (data[6] << 16) | (data[5] << 8) | data[4];
+  if (data.length !== 8 || data[0] !== 19)
+    throw new RangeError('Invalid TP.CM EndOfMessage payload');
+  const totalMessageLength = (data[2] << 8) | data[1];
+  const totalPackets = data[3];
+  const pgn = (data[7] << 16) | (data[6] << 8) | data[5];
 
   return { totalMessageLength, totalPackets, destinationAddress, pgn };
 }
@@ -134,7 +139,17 @@ export class J1939TransportProtocol {
 
     if (!session) return null;
 
-    session.packets[packetNumber - 1] = data;
+    if (
+      !Number.isInteger(packetNumber) ||
+      packetNumber < 1 ||
+      packetNumber > session.numberOfPackets ||
+      session.complete ||
+      data.length < Math.min(7, session.messageLength - 7 * (packetNumber - 1)) ||
+      Array.from(data).some((b) => !Number.isInteger(b) || b < 0 || b > 255) ||
+      data.length > 7
+    )
+      return null;
+    session.packets[packetNumber - 1] = [...data];
 
     // Check if complete (all packets received)
     if (Object.keys(session.packets).length === session.numberOfPackets) {
@@ -203,8 +218,19 @@ export class J1939TransportProtocol {
 
     if (!session) return null;
 
-    session.packets[packetNumber - 1] = data;
+    if (
+      !Number.isInteger(packetNumber) ||
+      packetNumber < 1 ||
+      packetNumber > session.numberOfPackets ||
+      session.complete ||
+      data.length < Math.min(7, session.messageLength - 7 * (packetNumber - 1)) ||
+      Array.from(data).some((b) => !Number.isInteger(b) || b < 0 || b > 255) ||
+      data.length > 7
+    )
+      return null;
+    session.packets[packetNumber - 1] = [...data];
 
+    session.lastActivityTime = Date.now();
     // Check if all packets received
     if (Object.keys(session.packets).length === session.numberOfPackets) {
       this.assembleRTSData(session);

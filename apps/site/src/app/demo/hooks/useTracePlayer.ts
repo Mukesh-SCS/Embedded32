@@ -7,7 +7,7 @@ const SPEEDS = [0.5, 1, 2, 4, 10];
 
 export function useTracePlayer(initialScenario?: string) {
   const [scenario, setScenario] = useState(initialScenario ?? TRACES[0]?.scenario ?? '');
-  const [speed, setSpeedState] = useState(4);
+  const [speed, setSpeedState] = useState(1);
   const [loop, setLoopState] = useState(false);
   const [snapshot, setSnapshot] = useState<PlayerSnapshot | null>(null);
   const [customTrace, setCustomTrace] = useState<Trace | null>(null);
@@ -19,7 +19,7 @@ export function useTracePlayer(initialScenario?: string) {
   }, [scenario, customTrace]);
 
   useEffect(() => {
-    const player = new TracePlayer({ speed, loop, onUpdate: setSnapshot });
+    const player = new TracePlayer({ onUpdate: setSnapshot });
     playerRef.current = player;
     if (trace) player.load(trace);
     return () => player.stop();
@@ -27,11 +27,11 @@ export function useTracePlayer(initialScenario?: string) {
 
   useEffect(() => {
     playerRef.current?.setSpeed(speed);
-  }, [speed]);
+  }, [speed, trace]);
 
   useEffect(() => {
     playerRef.current?.setLoop(loop);
-  }, [loop]);
+  }, [loop, trace]);
 
   const play = useCallback(() => playerRef.current?.play(), []);
   const pause = useCallback(() => playerRef.current?.pause(), []);

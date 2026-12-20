@@ -2,12 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { decodeFrame, parseId, resetBamState } from '../src/decoder';
 import { TracePlayer } from '../src/player';
 import { exportDecodedCsv, exportDecodedJson, validateTraceInput } from '../src/export';
-import {
-  normalizeCanId,
-  sanitizeCsvCell,
-  MAX_FRAME_COUNT,
-  MAX_TRACE_BYTES,
-} from '../src/normalize';
+import { normalizeCanId, sanitizeCsvCell, MAX_FRAME_COUNT } from '../src/normalize';
 import { createBamState, processBamFrame, isTpCmBam } from '../src/bam';
 import type { TraceFrame } from '../src/types';
 
@@ -84,14 +79,14 @@ describe('decoder', () => {
     expect(decoded.signals.some((s) => s.label === 'Vehicle Speed')).toBe(true);
   });
 
-  it('decodes DM1 with multiple DTCs', () => {
+  it('decodes DM1 with one DTC and no phantom code from padding', () => {
     const decoded = decodeFrame({
       id: '18FECA00',
       timestampMs: 0,
       data: [0x04, 0xff, 0x34, 0x12, 0x05, 0x01, 0x56, 0x34],
     });
     expect(decoded.isFault).toBe(true);
-    expect(decoded.signals.some((s) => s.label.includes('SPN'))).toBe(true);
+    expect(decoded.signals.filter((s) => s.label.includes('SPN'))).toHaveLength(1);
   });
 
   it('decodes Address Claimed', () => {
@@ -134,15 +129,15 @@ describe('BAM reassembler', () => {
 
   it('detects missing packet', () => {
     let state = createBamState();
-    state = processBamFrame(state, 0xec00, [32, 8, 0, 2, 255, 0, 0, 0]);
+    state = processBamFrame(state, 0xec00, [32, 10, 0, 2, 255, 0, 0, 0]);
     state = processBamFrame(state, 0xeb00, [2, 1, 2, 3, 4, 5, 6, 7]);
-    expect(state.status).toBe('announced');
-    expect(state.receivedPackets.size).toBe(1);
+    expect(state.status).toBe('error');
+    expect(state.receivedPackets.size).toBe(0);
   });
 
   it('detects duplicate packet', () => {
     let state = createBamState();
-    state = processBamFrame(state, 0xec00, [32, 8, 0, 1, 255, 0, 0, 0]);
+    state = processBamFrame(state, 0xec00, [32, 10, 0, 2, 255, 0, 0, 0]);
     state = processBamFrame(state, 0xeb00, [1, 1, 2, 3, 4, 5, 6, 7]);
     state = processBamFrame(state, 0xeb00, [1, 1, 2, 3, 4, 5, 6, 7]);
     expect(state.status).toBe('error');
@@ -341,4 +336,41 @@ describe('export helpers', () => {
     const result = validateTraceInput(JSON.stringify({ scenario: 'big', frames }));
     expect(result.ok).toBe(false);
   });
+});
+
+it('does not invent faults, fake zero RPM or J1939 metadata for standard frames', () => {
+  expect(
+    decodeFrame({ id: '18FECA00', timestampMs: 0, data: [0, 255, 0, 0, 0, 0, 255, 255] }).isFault
+  ).toBe(false);
+  expect(
+    decodeFrame({ id: '0CF00400', timestampMs: 0, data: [0, 0, 0, 10] }).signals[0].value
+  ).toBe('N/A');
+  expect(decodeFrame({ id: '7E8', timestampMs: 0, data: [4, 65, 12, 23, 112] }).name).toBe(
+    'Standard CAN'
+  );
+  expect(normalizeCanId('100000001')).toBeNull();
+});
+it('does not let export or another player consume a pending BAM session', () => {
+  const trace = {
+    format: 'embedded32-trace-v1',
+    scenario: 'bam',
+    description: '',
+    source: 'synthetic',
+    frames: [
+      { id: '18ECFF00', timestampMs: 0, data: [32, 10, 0, 2, 255, 202, 254, 0] },
+      { id: '18EBFF00', timestampMs: 50, data: [1, 4, 255, 110, 0, 16, 1, 190] },
+      { id: '18EBFF00', timestampMs: 100, data: [2, 0, 9, 1, 255, 255, 255, 255] },
+    ],
+  };
+  const publish = vi.fn();
+  const a = new TracePlayer({ onUpdate: publish });
+  a.load(trace);
+  a.stepForward();
+  a.decodeAll();
+  new TracePlayer({ onUpdate: () => {} }).load(trace);
+  a.stepForward();
+  a.stepForward();
+  expect(publish.mock.calls.at(-1)?.[0].currentFrame.signals).toContainEqual(
+    expect.objectContaining({ label: 'DTC 2: SPN', value: '190' })
+  );
 });

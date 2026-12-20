@@ -52,7 +52,20 @@
 }
 
 .diagramEcu {
-  white-space: pre-wrap;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 1rem 0;
+  padding-top: 0.8rem;
+  border-top: 1px solid currentColor;
+}
+.diagramEcu b {
+  padding: 0.25rem 0.75rem;
+  border: var(--border);
+  background: var(--surface);
+  font-size: 1.15rem;
 }
 
 .home {

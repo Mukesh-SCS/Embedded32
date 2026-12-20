@@ -1,6 +1,6 @@
 {
   "name": "@embedded32/ethernet",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "description": "Ethernet transport layer for Embedded32: UDP, TCP, MQTT, and NanoProto serialization",
   "type": "commonjs",
   "main": "./dist/index.js",
@@ -35,7 +35,7 @@
   "author": "Mukesh Mani Tripathi",
   "license": "MIT",
   "dependencies": {
-    "@embedded32/core": "^1.0.1",
+    "@embedded32/core": "^2.0.0",
     "mqtt": "^5.16.1"
   },
   "devDependencies": {

@@ -61,6 +61,7 @@ export { AddressClaimManager, type J1939DeviceInfo } from './address/AddressClai
 // Diagnostics
 export {
   DiagnosticsManager,
+  decodeDiagnosticPayload,
   PGN_DM1,
   PGN_DM2,
   type DM1Message,
@@ -75,3 +76,13 @@ export { J1939CANBinding, type J1939TxPayload } from './gateway/J1939CANBinding.
 // Phase 2 - Locked Interfaces
 export * from './interfaces/J1939Port.js';
 export { J1939PortImpl } from './ports/J1939PortImpl.js';
+export {
+  encodeEEC1,
+  encodeET1,
+  encodeETC1,
+  encodeETC2,
+  encodeCCVS1,
+  encodeDM1,
+} from './signals.js';
+
+export { EnhancedJ1939TP, type ReassembledMessage } from './tp/EnhancedTP.js';

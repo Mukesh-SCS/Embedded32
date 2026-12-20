@@ -1,4 +1,4 @@
-import { decodeJ1939, DecodedJ1939Message } from '../pgn/PGNDecoder.js';
+import { decodeJ1939 } from '../pgn/PGNDecoder.js';
 import { buildJ1939Id } from '../id/J1939Id.js';
 import { CANFrame, CANInterface } from '@embedded32/can';
 
@@ -37,9 +37,12 @@ export class J1939CANBinding {
     private bus: any
   ) {}
 
+  private active = false;
   start(): void {
+    if (this.active) return;
+    this.active = true;
     this.setupRxPath();
-    this.setupTxPath();
+    this.bus.subscribe('j1939.tx', this.transmit);
   }
 
   /**
@@ -47,6 +50,7 @@ export class J1939CANBinding {
    */
   private setupRxPath(): void {
     this.can.onMessage((frame: CANFrame) => {
+      if (!this.active || frame.extended === false) return;
       try {
         const decoded = decodeJ1939(frame);
         this.bus.publish('j1939.rx', {
@@ -61,40 +65,41 @@ export class J1939CANBinding {
   /**
    * J1939 → CAN: Subscribe to j1939.tx and send via CAN
    */
-  private setupTxPath(): void {
-    this.bus.subscribe('j1939.tx', (msg: any) => {
-      try {
-        const payload = msg.payload;
+  private readonly transmit = (msg: any) => {
+    if (!this.active) return;
+    try {
+      const payload = msg.payload;
 
-        // Validate payload
-        if (!payload || typeof payload.pgn !== 'number' || !Array.isArray(payload.data)) {
-          console.error('[J1939-CAN] Invalid j1939.tx payload');
-          return;
-        }
-
-        // Build J1939 CAN ID
-        const canId = buildJ1939Id({
-          pgn: payload.pgn,
-          sa: payload.sa ?? 0x80,
-          da: payload.da ?? 0xff,
-          priority: payload.priority ?? 3,
-        });
-
-        // Send as CAN frame
-        const frame: CANFrame = {
-          id: canId,
-          data: payload.data,
-          extended: true,
-        };
-
-        this.can.send(frame);
-      } catch (err) {
-        console.error('[J1939-CAN] TX error:', err);
+      // Validate payload
+      if (!payload || typeof payload.pgn !== 'number' || !Array.isArray(payload.data)) {
+        console.error('[J1939-CAN] Invalid j1939.tx payload');
+        return;
       }
-    });
-  }
 
+      // Build J1939 CAN ID
+      const canId = buildJ1939Id({
+        pgn: payload.pgn,
+        sa: payload.sa ?? 0x80,
+        da: payload.da ?? 0xff,
+        priority: payload.priority ?? 3,
+      });
+
+      // Send as CAN frame
+      const frame: CANFrame = {
+        id: canId,
+        data: payload.data,
+        extended: true,
+      };
+
+      this.can.send(frame);
+    } catch (err) {
+      console.error('[J1939-CAN] TX error:', err);
+    }
+  };
   stop(): void {
+    if (!this.active) return;
+    this.active = false;
+    this.bus.unsubscribe?.('j1939.tx', this.transmit);
     this.can.close();
   }
 }

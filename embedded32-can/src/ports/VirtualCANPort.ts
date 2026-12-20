@@ -2,7 +2,7 @@
  * Virtual CAN Port Implementation
  *
  * Provides a software CAN bus for testing without hardware.
- * On Linux/WSL, can interface with vcan kernel module.
+ * The process-local bus is independent of kernel vcan interfaces.
  */
 
 import { ICANPort, CANFilter } from '../interfaces/CANPort.js';
@@ -14,7 +14,6 @@ import { EventEmitter } from 'events';
  *
  * Features:
  * - In-memory message routing
- * - Optional connection to Linux vcan
  * - Full frame echo for loopback testing
  */
 export class VirtualCANPort extends EventEmitter implements ICANPort {
@@ -49,16 +48,31 @@ export class VirtualCANPort extends EventEmitter implements ICANPort {
       throw new Error(`VirtualCANPort ${this.interfaceName} not connected`);
     }
 
-    // Add timestamp if not present
+    const extended = frame.extended ?? frame.id > 0x7ff;
+    if (
+      typeof extended !== 'boolean' ||
+      !Number.isInteger(frame.id) ||
+      frame.id < 0 ||
+      frame.id > (extended ? 0x1fffffff : 0x7ff)
+    )
+      throw new RangeError('Invalid CAN identifier for frame format');
+    if (
+      !Array.isArray(frame.data) ||
+      frame.data.length > 8 ||
+      Array.from(frame.data).some((b) => !Number.isInteger(b) || b < 0 || b > 255)
+    )
+      throw new RangeError('Classical CAN expects 0 to 8 bytes (0..255)');
+
     const framedFrame: CANFrame = {
       ...frame,
+      extended,
       timestamp: frame.timestamp ?? Date.now(),
     };
 
     // Broadcast to all ports on this bus (including self for loopback)
     const bus = VirtualCANPort.buses.get(this.interfaceName) || [];
-    for (const port of bus) {
-      port.receiveFrame(framedFrame);
+    for (const port of [...bus]) {
+      if (port.connected) port.receiveFrame({ ...framedFrame, data: [...framedFrame.data] });
     }
   }
 
@@ -72,7 +86,7 @@ export class VirtualCANPort extends EventEmitter implements ICANPort {
     // Notify all callbacks
     for (const cb of this.frameCallbacks) {
       try {
-        cb(frame);
+        cb({ ...frame, data: [...frame.data] });
       } catch (err) {
         this.emit('error', err);
       }
@@ -137,6 +151,6 @@ export class VirtualCANPort extends EventEmitter implements ICANPort {
    * Clear all buses (for testing)
    */
   static clearAllBuses(): void {
-    VirtualCANPort.buses.clear();
+    for (const bus of [...VirtualCANPort.buses.values()]) for (const port of [...bus]) port.close();
   }
 }

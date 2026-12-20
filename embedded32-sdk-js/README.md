@@ -70,7 +70,7 @@ Virtual transport and decode-only paths are bundled in the site demo (`apps/demo
 
 ## Version compatibility
 
-Public SDK API marked stable at **v1.0.0**. Pin `@embedded32/sdk-js@1.0.0` with `@embedded32/j1939@1.0.0`.
+Public SDK API marked stable at **v2.0.0**. Pin `@embedded32/sdk-js@2.0.0` with `@embedded32/j1939@2.0.0`.
 
 ## License
 

@@ -10,6 +10,7 @@
 
 import { IECUSimulator, ECUConfig, SimState } from '../interfaces/SimPort.js';
 import { IJ1939Port, PGN, J1939Message } from '@embedded32/j1939';
+import { decodeSPNValue } from '@embedded32/j1939';
 import { EventEmitter } from 'events';
 
 /**
@@ -70,8 +71,8 @@ export class DiagnosticToolECU extends EventEmitter implements IECUSimulator {
     this.ecuState.lastResponsePGN = PGN.EEC1;
 
     // Decode engine speed from bytes 4-5
-    const rpmRaw = msg.data[4] | (msg.data[5] << 8);
-    this.ecuState.lastEngineSpeed = rpmRaw * 0.125;
+    const rpm = decodeSPNValue(190, msg.data, 3);
+    this.ecuState.lastEngineSpeed = rpm.isValid ? rpm.value : null;
 
     this.emit('response', {
       pgn: PGN.EEC1,
@@ -86,7 +87,7 @@ export class DiagnosticToolECU extends EventEmitter implements IECUSimulator {
     this.ecuState.lastResponsePGN = PGN.ET1;
 
     // Decode coolant temp from byte 0
-    const coolantTemp = msg.data[0] - 40;
+    const coolantTemp = decodeSPNValue(110, msg.data).value;
 
     this.emit('response', {
       pgn: PGN.ET1,
@@ -100,14 +101,13 @@ export class DiagnosticToolECU extends EventEmitter implements IECUSimulator {
     this.ecuState.responsesReceived++;
     this.ecuState.lastResponsePGN = PGN.ETC1;
 
-    // Decode gear from byte 7
-    const gear = msg.data[7] - 125;
+    const outputShaftSpeed = decodeSPNValue(191, msg.data, 1).value;
 
     this.emit('response', {
       pgn: PGN.ETC1,
       pgnName: 'ETC1',
       sa: msg.sa,
-      gear,
+      outputShaftSpeed,
     });
   }
 
@@ -121,7 +121,7 @@ export class DiagnosticToolECU extends EventEmitter implements IECUSimulator {
     this.emit('stopped');
   }
 
-  tick(nowMs: number, deltaMs: number): void {
+  tick(nowMs: number, _deltaMs: number): void {
     if (this.state !== SimState.RUNNING) return;
 
     // Send request at configured rate

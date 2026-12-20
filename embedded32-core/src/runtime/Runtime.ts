@@ -34,24 +34,35 @@ export class Runtime {
   }
 
   async start() {
-    this.logger.info('Runtime initializing...');
-    await this.registry.initAll();
+    if (this.running) return;
+    try {
+      this.logger.info('Runtime initializing...');
+      await this.registry.initAll();
 
-    this.logger.info('Starting modules...');
-    await this.registry.startAll();
+      this.logger.info('Starting modules...');
+      await this.registry.startAll();
 
-    this.running = true;
-    this.logger.info('Runtime started.');
+      this.scheduler.start();
+      this.running = true;
+      this.logger.info('Runtime started.');
+    } catch (error) {
+      this.scheduler.stopAll();
+      try {
+        await this.registry.stopAll();
+      } catch (cleanup) {
+        this.logger.error(String(cleanup));
+      }
+      throw error;
+    }
   }
 
   async stop() {
     if (!this.running) return;
 
     this.logger.info('Stopping runtime...');
-    await this.registry.stopAll();
-
     this.scheduler.stopAll();
     this.running = false;
+    await this.registry.stopAll();
   }
 
   isRunning() {

@@ -1,6 +1,6 @@
 # Package selection guide
 
-Choose the smallest package set for your goal. All `@embedded32/*` packages are version `1.0.0` in this monorepo unless noted otherwise.
+Choose the smallest package set for your goal. Public `@embedded32/*` packages are version `2.0.0` in this monorepo unless noted otherwise.
 
 ## Quick reference
 
@@ -9,10 +9,10 @@ Choose the smallest package set for your goal. All `@embedded32/*` packages are 
 | Send/receive raw CAN frames (mock)           | `@embedded32/can`        | -                                            | Yes                    | Node.js 18+    | [embedded32-can/examples/basic-mock.ts](../embedded32-can/examples/basic-mock.ts)         |
 | Parse/decode J1939 IDs and PGNs              | `@embedded32/j1939`      | `@embedded32/can`                            | Yes                    | Node.js 18+    | [examples/j1939-basic.ts](../examples/j1939-basic.ts)                                     |
 | Simulate engine/transmission/diagnostic ECUs | `@embedded32/sim`        | `core`, `can`, `j1939`                       | Yes                    | Node.js 18+    | `npx embedded32-tools simulate vehicle/basic-truck`                                       |
-| Monitor/decode traffic in terminal           | `@embedded32/tools`      | `sim`, `can`, `j1939`, `core`                | Yes                    | Node.js 18+    | `npx embedded32-tools --help`                                                             |
-| Launch configured runtime / demo             | `@embedded32/cli`        | `supervisor`, `bridge`, `ethernet`, …        | Yes (demo mode)        | Node.js 18+    | `npx embedded32 demo`                                                                     |
+| Monitor/decode traffic in terminal           | `@embedded32/tools`      | `sim`, `can`, `j1939`, `core`                | Yes                    | Node.js 20.9+  | `npx embedded32-tools --help`                                                             |
+| Launch configured runtime / demo             | `@embedded32/cli`        | `supervisor`, `bridge`, `ethernet`, …        | Yes (demo mode)        | Node.js 20.9+  | `npx embedded32 demo`                                                                     |
 | Lightweight scheduler + message bus app      | `@embedded32/core`       | `@embedded32/can`                            | Yes                    | Node.js 18+    | [embedded32-core/examples/basic-runtime.ts](../embedded32-core/examples/basic-runtime.ts) |
-| Module lifecycle supervisor                  | `@embedded32/supervisor` | `core`, `can`, `j1939`, `ethernet`, `bridge` | Partial                | Node.js 18+    | Used by `@embedded32/cli`                                                                 |
+| Module lifecycle supervisor                  | `@embedded32/supervisor` | `core`, `can`, `j1939`, `ethernet`, `bridge` | Partial                | Node.js 20.9+  | Used by `@embedded32/cli`                                                                 |
 | UDP/TCP/MQTT transports                      | `@embedded32/ethernet`   | `@embedded32/core`                           | Yes                    | Node.js 18+    | Package README                                                                            |
 | Route CAN to network/MQTT                    | `@embedded32/bridge`     | `ethernet`, `j1939`, `can`, `core`           | Yes                    | Node.js 18+    | Package README                                                                            |
 | Application SDK (virtual transport)          | `@embedded32/sdk-js`     | `@embedded32/j1939`                          | Yes                    | Node.js 18+    | [embedded32-sdk-js/examples/basic-j1939.ts](../embedded32-sdk-js/examples/basic-j1939.ts) |
@@ -25,10 +25,10 @@ Choose the smallest package set for your goal. All `@embedded32/*` packages are 
 
 Two command-line packages are published:
 
-| Command            | Package             | Purpose                                                        |
-| ------------------ | ------------------- | -------------------------------------------------------------- |
-| `embedded32`       | `@embedded32/cli`   | Runtime launcher: `demo`, `start`, `init`, `status`            |
-| `embedded32-tools` | `@embedded32/tools` | Labs toolkit: `simulate`, `monitor`, `j1939 monitor`, `can up` |
+| Command            | Package             | Purpose                                             |
+| ------------------ | ------------------- | --------------------------------------------------- |
+| `embedded32`       | `@embedded32/cli`   | Runtime launcher: `demo`, `start`, `init`, `status` |
+| `embedded32-tools` | `@embedded32/tools` | `lab`, `simulate`, `monitor`, `log`, `j1939 dump`   |
 
 Install globally only after packages are published to npm, or use `npx` from a built monorepo clone.
 
@@ -54,8 +54,8 @@ Install globally only after packages are published to npm, or use `npx` from a b
 
 ## Version compatibility
 
-- Monorepo packages use aligned version `1.0.0` internally.
-- When installing from npm, use matching `1.0.0` versions for all `@embedded32/*` dependencies.
+- Public packages use aligned version `2.0.0` internally.
+- When installing from npm, use matching `2.0.0` versions for all `@embedded32/*` dependencies.
 - `@embedded32/sdk-js` `/internal` export is not a stable public API.
 
 ## Related documentation

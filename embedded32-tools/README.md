@@ -1,80 +1,56 @@
 # @embedded32/tools
 
-Command-line toolkit for CAN/J1939 monitoring, logging, and vehicle simulation - the `embedded32-tools` executable.
+A free offline vehicle lab and command-line simulator. Learn how a reading becomes a CAN frame, decode an engine warning, and save the traffic for replay.
 
-## Installation
+## First run
 
-```bash
-npm install @embedded32/tools
+Use Node.js 22 or 24. Install the tools locally, then copy the self-contained vehicle lab to the current directory.
+
+```sh
+npm install @embedded32/tools@2
+npx embedded32-tools lab
 ```
 
-From monorepo clone (development):
+Open `Embedded32-Lab.html` in a browser. Set the engine to 1,500 rpm. Compare the highlighted bytes on J1939 and OBD-II. Select **Simulate overheat** to see a diagnostic warning. The other lessons cover arbitration, a UDS VIN request over ISO-TP, and LIN fan signals.
 
-```bash
-npm ci && npm run build
-npx embedded32-tools --help
+## Save and inspect traffic
+
+```sh
+npx embedded32-tools simulate vehicle/overheat --duration 5 --out drive.json
+npx embedded32-tools monitor sim --duration 3
+npx embedded32-tools log sim --duration 3 --out frames.jsonl
+npx embedded32-tools can monitor --id 18F00400 --max-msgs 3
+npx embedded32-tools j1939 monitor --pgn F004 --sa 00 --duration 2 --format json
+npx embedded32-tools j1939 dump --iface vehicle/overheat --pgn FECA --duration 3 --format csv --output faults.csv
+npx embedded32-tools ecu simulate --engine --transmission --scenario accel --duration 5
 ```
 
-## Minimum runnable example
+Each command starts an independent in-memory simulation. The profile `vehicle/basic-truck` produces normal readings. `vehicle/basic-car` uses the same teaching signals. `vehicle/overheat` adds 112 °C coolant and a periodic DM1 warning. To stop a continuous run, press Ctrl+C.
 
-Hardware-free simulation (recommended first run):
+| Output                        | Usage                                                                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `simulate --out drive.json`   | Import in the [trace player](https://mukesh-scs.github.io/Embedded32/demo/). Use a duration of 0.2 to 90 seconds, up to 5,000 frames. |
+| `log sim --out frames.jsonl`  | Header plus one JSON record per frame for scripts                                                                                     |
+| `j1939 dump`                  | JSON array or CSV for filtered analysis. Use `--output` for a new file.                                                               |
+| `j1939 monitor --format json` | One object per matching frame on standard output                                                                                      |
 
-```bash
-npx embedded32-tools simulate vehicle/basic-truck
+Use new filenames. Existing captures are protected from overwrite. PGNs, CAN IDs and source filters use hexadecimal. `--max-msgs` counts matching frames. Give a duration when a filter might match nothing.
+
+## Live dashboard
+
+Run `npx embedded32-tools dashboard bridge` to start a local teaching server. The [dashboard UI](https://github.com/Mukesh-SCS/Embedded32/tree/main/embedded32-dashboard) runs separately from the repository. Choose **Connect** to use `ws://127.0.0.1:9001`.
+
+## Practice encoding
+
+```sh
+npx embedded32-tools j1939 send --pgn F004 --sa 00 --data "FF FF FF E0 2E FF FF FF"
 ```
 
-You should see decoded J1939 lines from engine, transmission, and diagnostic ECUs. Press `Ctrl+C` to stop.
+This exercise decodes 1,500 rpm on an isolated loopback bus. It cannot transmit to a vehicle. For the monitoring and logging commands, a named Linux SocketCAN interface requires a configured interface, a compatible kernel and the optional `socketcan` module. An in-memory simulation cannot supply a separate process listening to Linux `vcan0`.
 
-## Public API overview
+## Development
 
-This package is primarily a **CLI**. The published entry is the `embedded32-tools` binary.
-
-| Command              | Purpose                                  |
-| -------------------- | ---------------------------------------- |
-| `simulate <profile>` | Run profile (e.g. `vehicle/basic-truck`) |
-| `monitor <iface>`    | Live CAN/J1939 decode                    |
-| `log <iface>`        | Log frames to file                       |
-| `can up <iface>`     | Create virtual CAN (Linux/WSL)           |
-| `j1939 monitor`      | Legacy J1939 monitor                     |
-| `can monitor`        | Raw CAN monitor                          |
-| `ecu simulate`       | Legacy multi-ECU simulator               |
-
-Run `embedded32-tools --help` for the full list.
-
-## Runtime requirements
-
-- Node.js **18+**
-- Monorepo or installed tarball with compiled `dist/cli.js`
-
-## Hardware requirements
-
-| Command                  | Hardware                            |
-| ------------------------ | ----------------------------------- |
-| `simulate`               | None                                |
-| `monitor vcan0` / `can0` | Linux SocketCAN interface           |
-| `can up`                 | Linux/WSL with `ip link` privileges |
-
-## Browser compatibility
-
-**Not applicable** - terminal CLI only.
-
-## Common errors
-
-| Error                  | Fix                                                                     |
-| ---------------------- | ----------------------------------------------------------------------- |
-| `command not found`    | Use `npx embedded32-tools` or global install                            |
-| Empty monitor on Linux | Start `simulate` in another terminal or check interface name            |
-| Wrong command prefix   | Bin is `embedded32-tools`, not `embedded32` (that is `@embedded32/cli`) |
-
-## Related packages
-
-- `@embedded32/cli` - runtime launcher (`embedded32 demo`, `start`)
-- `@embedded32/sim` - simulation engine used by `simulate`
-- `@embedded32/can`, `@embedded32/j1939` - protocol stack
-
-## Version compatibility
-
-`@embedded32/tools@1.0.0` depends on pinned internal packages at **1.0.0**.
+From the [repository root](https://github.com/Mukesh-SCS/Embedded32), run `npm ci` and `npm run build`. For command options, run `npx embedded32-tools --help` or `npx embedded32-tools j1939 dump --help`. The offline file is bundled with the tools. Node.js 20.9 is the minimum declared by this package.
 
 ## License
 

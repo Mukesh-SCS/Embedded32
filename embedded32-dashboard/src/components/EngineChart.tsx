@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo } from 'react';
 import {
   LineChart,
   Line,
@@ -13,28 +13,23 @@ import { useDashboard } from '../hooks/useDashboardState';
 
 const EngineChart: React.FC = () => {
   const { state } = useDashboard();
-  const [chartData, setChartData] = useState<any[]>([]);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const latestMessages = state.messages
+  const chartData = useMemo(
+    () =>
+      state.messages
         .filter(
-          (msg) => msg.parameters?.spnValues?.engineSpeed || msg.parameters?.spnValues?.coolantTemp
+          (msg) =>
+            msg.parameters?.spnValues?.engineSpeed != null ||
+            msg.parameters?.spnValues?.coolantTemp != null
         )
-        .slice(0, 50)
+        .slice(0, 100)
         .reverse()
         .map((msg) => ({
           timestamp: new Date(msg.timestamp).toLocaleTimeString(),
-          engineSpeed: msg.parameters?.spnValues?.engineSpeed || 0,
-          coolantTemp: msg.parameters?.spnValues?.coolantTemp || 0,
-        }));
-
-      setChartData(latestMessages);
-    }, 100);
-
-    return () => clearInterval(interval);
-  }, [state.messages]);
-
+          engineSpeed: msg.parameters.spnValues.engineSpeed ?? null,
+          coolantTemp: msg.parameters.spnValues.coolantTemp ?? null,
+        })),
+    [state.messages]
+  );
   if (chartData.length === 0) {
     return (
       <div className="card">
@@ -69,12 +64,14 @@ const EngineChart: React.FC = () => {
             <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
             <XAxis dataKey="timestamp" tick={{ fontSize: 10 }} interval="preserveStartEnd" />
             <YAxis tick={{ fontSize: 10 }} />
+            <YAxis yAxisId="temperature" orientation="right" tick={{ fontSize: 10 }} />
             <Tooltip
               contentStyle={{ background: '#fff', border: '1px solid #d1d5db', borderRadius: 4 }}
             />
             <Legend wrapperStyle={{ fontSize: 11 }} />
             <Line
-              type="natural"
+              type="linear"
+              connectNulls
               dataKey="engineSpeed"
               stroke="#2563eb"
               name="RPM"
@@ -83,8 +80,10 @@ const EngineChart: React.FC = () => {
               isAnimationActive={false}
             />
             <Line
-              type="natural"
+              type="linear"
+              connectNulls
               dataKey="coolantTemp"
+              yAxisId="temperature"
               stroke="#22c55e"
               name="Coolant °C"
               strokeWidth={2}

@@ -3,7 +3,15 @@
  * High-level API for creating and parsing J1939 messages
  */
 
-import { decodeJ1939, type DecodedJ1939Message } from '@embedded32/j1939';
+import {
+  encodeEEC1,
+  encodeET1,
+  encodeETC2,
+  encodeDM1,
+  decodeDiagnosticPayload,
+  decodeSPNValue,
+  type DecodedJ1939Message,
+} from '@embedded32/j1939';
 
 /**
  * J1939 Message Builder
@@ -17,19 +25,19 @@ export class J1939MessageBuilder {
       pgn: 0xf004,
       sa,
       priority: 3,
-      data: [rpm & 0xff, (rpm >> 8) & 0xff, 0, 0, 0, 0, 0, 0],
+      data: encodeEEC1(rpm),
     };
   }
 
   /**
-   * Create transmission gear message (ETC1 - PGN 0xF001)
+   * Create transmission gear message (ETC2 - PGN 0xF005)
    */
   static createTransmissionGear(gear: number, sa: number = 0): any {
     return {
-      pgn: 0xf001,
+      pgn: 0xf005,
       sa,
       priority: 3,
-      data: [0, gear, 0, 0, 0, 0, 0, 0],
+      data: encodeETC2(gear),
     };
   }
 
@@ -37,14 +45,11 @@ export class J1939MessageBuilder {
    * Create engine temperature message (PGN 0xFEEE)
    */
   static createEngineTemperature(celsius: number, sa: number = 0): any {
-    // Convert to Celsius + 40 offset (K = °C + 40)
-    const k = celsius + 40;
-    const scaled = Math.round(k * 4 - 273); // Scale and offset
     return {
       pgn: 0xfeee,
       sa,
       priority: 3,
-      data: [scaled & 0xff, (scaled >> 8) & 0xff, 0, 0, 0, 0, 0, 0],
+      data: encodeET1(celsius),
     };
   }
 
@@ -56,7 +61,7 @@ export class J1939MessageBuilder {
       pgn: 0xfeca,
       sa,
       priority: 3,
-      data: [fmi, spn & 0xff, (spn >> 8) & 0xff, (spn >> 16) & 0xff, occurrence, 0, 0, 0],
+      data: encodeDM1(spn, fmi, occurrence),
     };
   }
 }
@@ -70,16 +75,15 @@ export class J1939MessageParser {
    */
   static parseEngineSpeed(msg: DecodedJ1939Message): number {
     if (msg.pgn !== 0xf004) throw new Error('Not an EEC1 message');
-    const bytes = msg.raw;
-    return (bytes[1] << 8) | bytes[0];
+    return decodeSPNValue(190, msg.raw, 3).value;
   }
 
   /**
    * Parse transmission gear
    */
   static parseTransmissionGear(msg: DecodedJ1939Message): number {
-    if (msg.pgn !== 0xf001) throw new Error('Not an ETC1 message');
-    return msg.raw[1];
+    if (msg.pgn !== 0xf005) throw new Error('Not an ETC2 message');
+    return decodeSPNValue(523, msg.raw, 3).value;
   }
 
   /**
@@ -87,9 +91,7 @@ export class J1939MessageParser {
    */
   static parseEngineTemperature(msg: DecodedJ1939Message): number {
     if (msg.pgn !== 0xfeee) throw new Error('Not an engine temperature message');
-    const bytes = msg.raw;
-    const scaled = (bytes[1] << 8) | bytes[0];
-    return (scaled + 273) / 4 - 40;
+    return decodeSPNValue(110, msg.raw).value;
   }
 
   /**
@@ -101,12 +103,9 @@ export class J1939MessageParser {
     occurrence: number;
   } {
     if (msg.pgn !== 0xfeca) throw new Error('Not a DM1 message');
-    const bytes = msg.raw;
-    return {
-      fmi: bytes[0],
-      spn: bytes[1] | (bytes[2] << 8) | (bytes[3] << 16),
-      occurrence: bytes[4],
-    };
+    const dtc = decodeDiagnosticPayload(msg.raw)?.dtcs[0];
+    if (!dtc || dtc.cm) throw new Error('Expected a modern DM1 fault');
+    return { fmi: dtc.fmi, spn: dtc.spn, occurrence: dtc.oc };
   }
 }
 

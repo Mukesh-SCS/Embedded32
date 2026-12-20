@@ -7,7 +7,14 @@
  *   embedded32 monitor vcan0
  */
 
-import { parseJ1939Id, getPGNInfo, PGN } from '@embedded32/j1939';
+import { capture, options } from './Traffic.js';
+import {
+  decodeDiagnosticPayload,
+  decodeSPNValue,
+  parseJ1939Id,
+  getPGNInfo,
+  PGN,
+} from '@embedded32/j1939';
 
 export interface MonitorOptions {
   interface: string;
@@ -18,7 +25,7 @@ export interface MonitorOptions {
 /**
  * Decode frame to readable format
  */
-function decodeFrame(
+export function decodeFrame(
   id: number,
   data: number[]
 ): {
@@ -33,23 +40,41 @@ function decodeFrame(
 
   let decoded = '';
 
-  // Decode specific PGNs
-  if (parsed.pgn === PGN.EEC1 || parsed.pgn === 0xf004) {
-    const rpmRaw = data[4] | (data[5] << 8);
-    const rpm = rpmRaw * 0.125;
-    const torque = data[3] - 125;
-    decoded = `EngineSpeed=${rpm.toFixed(0)}rpm Torque=${torque}%`;
-  } else if (parsed.pgn === PGN.ET1 || parsed.pgn === 0xfeee) {
-    const coolant = data[0] - 40;
-    decoded = `CoolantTemp=${coolant}°C`;
-  } else if (parsed.pgn === PGN.ETC1 || parsed.pgn === 0xf000) {
-    const gear = data[7] - 125;
-    decoded = `Gear=${gear}`;
-  } else if (parsed.pgn === PGN.REQUEST || parsed.pgn === 0xea00) {
-    const requestedPGN = data[0] | (data[1] << 8) | (data[2] << 16);
-    decoded = `Request PGN=0x${requestedPGN.toString(16).toUpperCase()}`;
-  } else if (parsed.pgn === 0xfeca) {
-    decoded = `DM1 (Active Faults)`;
+  const value = (spn: number, i: number, unit: string) => {
+    const reading = decodeSPNValue(spn, data, i);
+    return reading.isValid ? reading.value + unit : 'N/A';
+  };
+  switch (parsed.pgn) {
+    case PGN.EEC1:
+      decoded = 'EngineSpeed=' + value(190, 3, 'rpm') + ' Torque=' + value(513, 2, '%');
+      break;
+    case PGN.ET1:
+      decoded = 'CoolantTemp=' + value(110, 0, '°C');
+      break;
+    case PGN.ETC1:
+      decoded = 'OutputSpeed=' + value(191, 1, 'rpm');
+      break;
+    case PGN.ETC2:
+      decoded = 'Gear=' + value(523, 3, '');
+      break;
+    case PGN.REQUEST:
+      if (data.length >= 3)
+        decoded =
+          'Request PGN=0x' +
+          (data[0] | (data[1] << 8) | (data[2] << 16)).toString(16).toUpperCase();
+      break;
+    case PGN.DM1:
+      {
+        const codes = decodeDiagnosticPayload(data)?.dtcs;
+        decoded = codes
+          ? codes
+              .map((dtc) =>
+                dtc.cm ? 'Legacy DTC' : 'SPN ' + dtc.spn + ' FMI ' + dtc.fmi + ' OC ' + dtc.oc
+              )
+              .join(' | ') || 'No active codes'
+          : 'Invalid DM1';
+      }
+      break;
   }
 
   return {
@@ -82,62 +107,21 @@ export function formatMonitorLine(id: number, data: number[]): string {
  * Run monitor command
  */
 export async function runMonitorCommand(args: string[]): Promise<void> {
-  if (args.length === 0) {
-    printMonitorHelp();
+  if (!args.length || args.includes('--help') || args.includes('-h')) {
+    console.log(
+      'embedded32-tools monitor <sim | vehicle/basic-car | SocketCAN interface> [--duration seconds]'
+    );
     return;
   }
-
-  const ifname = args[0];
-
-  console.log('');
-  console.log('╔════════════════════════════════════════════════════════════╗');
-  console.log('║              EMBEDDED32 CAN/J1939 MONITOR                  ║');
-  console.log('╚════════════════════════════════════════════════════════════╝');
-  console.log('');
-  console.log(`  Interface: ${ifname}`);
-  console.log('  Press Ctrl+C to stop');
-  console.log('');
-  console.log('  CAN_ID    LEN  DATA                       PGN     NAME                      SA');
-  console.log('  ─────────────────────────────────────────────────────────────────────────────');
-
-  // For now, just show the header - actual monitoring would connect to CAN
-  // In a real implementation, this would use SocketCAN or our VirtualCANPort
-
-  console.log('');
-  console.log('  Note: Real CAN monitoring requires SocketCAN on Linux/WSL.');
-  console.log("  Use 'embedded32 simulate vehicle/basic-truck' to see simulated traffic.");
-  console.log('');
-
-  // Keep running
-  await new Promise((resolve) => {
-    process.on('SIGINT', () => {
-      console.log('\n  Monitor stopped.');
-      resolve(undefined);
-    });
+  const { duration } = options(args.slice(1), false);
+  await capture(args[0], duration, (frame) => {
+    console.log(
+      frame.extended
+        ? formatMonitorLine(frame.id, frame.data)
+        : 'CAN ' +
+            frame.id.toString(16).padStart(3, '0') +
+            '  ' +
+            frame.data.map((b) => b.toString(16).padStart(2, '0')).join(' ')
+    );
   });
-}
-
-/**
- * Print help
- */
-function printMonitorHelp(): void {
-  console.log(`
-╔════════════════════════════════════════════════════════════════════════════╗
-║                         EMBEDDED32 MONITOR                                 ║
-╚════════════════════════════════════════════════════════════════════════════╝
-
-Monitor CAN traffic with J1939 decoding.
-
-Usage:
-  embedded32 monitor <interface>
-
-Examples:
-  embedded32 monitor vcan0
-  embedded32 monitor can0
-
-Output format:
-  CAN_ID    LEN  DATA                       PGN     NAME                      SA  DECODED
-
-  18F00400  8    F0 FF 9C 9C 60 00 FF FF   PGN=0F004 Electronic Engine...     00  EngineSpeed=1500rpm
-`);
 }

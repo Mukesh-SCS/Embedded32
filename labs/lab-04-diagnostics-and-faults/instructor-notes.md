@@ -2,24 +2,24 @@
 
 ## Teaching narrative
 
-1. Normal operation - EEC1 broadcasts coolant in ET1 PGN (Lab 3 context).
+1. Normal operation - the engine ECU broadcasts coolant in ET1 (Lab 3 context).
 2. Fault condition - coolant above range → ECU sets MIL and emits DM1.
 3. Diagnostic tool listens (future: `diag_tool` in `basic-truck` profile).
 
 ## Solution payload
 
 ```typescript
-[0x04, 0x1a, 0x00, 0x00, 0x20, 0x00, 0x00, 0x00];
+[0x40, 0xff, 0x6e, 0x00, 0x00, 0x01, 0xff, 0xff];
 ```
 
-- `0x04` - MIL bit set
-- `0x1a` - SPN 26 LSB
-- `0x20` - FMI 0, occurrence count 1
+- `0x40` - MIL bit set
+- `0x6e` - SPN 110 LSB
+- `0x00 0x01` - FMI 0, occurrence count 1
 
 ## Written answer key
 
 - **Lamp:** Malfunction Indicator Lamp (MIL)
-- **Parameter:** Engine Coolant Temperature (SPN 26)
+- **Parameter:** Engine Coolant Temperature (SPN 110)
 - **FMI 0:** Data valid but above normal operating range
 - **Affected ECU:** Engine at source address `0x00`
 

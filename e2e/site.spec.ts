@@ -14,7 +14,7 @@ test.describe('Embedded32 static site (GitHub Pages export)', () => {
   test('homepage loads under /Embedded32/', async ({ page }) => {
     await page.goto(`${BASE}/`);
     await expect(page.getByTestId('home-hero')).toBeVisible();
-    await expect(page.getByRole('heading', { name: /UNDERSTAND THE BUS/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Learn vehicle networks/i })).toBeVisible();
   });
 
   test('mobile navigation works', async ({ page }) => {
@@ -261,4 +261,51 @@ test.describe('Embedded32 static site (GitHub Pages export)', () => {
     );
     expect(serious).toEqual([]);
   });
+});
+
+test('exports a lab drive and decodes it in the trace player', async ({ page }) => {
+  await page.goto(BASE + '/');
+  await page.getByTestId('home-hero').getByRole('link', { name: 'Open vehicle lab' }).click();
+  await expect(page.locator('#math')).toContainText('1500 rpm');
+  await page.getByRole('button', { name: 'OBD-II' }).click();
+  await expect(page.locator('#math')).toContainText('23 × 256 + 112');
+  await page.locator('#hot').click();
+  await expect(page.locator('#math')).toContainText('SPN 110');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('#save').click(),
+  ]);
+  await page.goto(BASE + '/demo/');
+  await page.getByTestId('demo-trace-file').setInputFiles(await download.path());
+  await expect(page.getByTestId('demo-scenario')).toHaveValue('vehicle-lab');
+  await page.getByTestId('demo-play').click();
+  await expect(page.getByTestId('demo-state')).toContainText(/finished/i);
+  await expect(page.getByTestId('demo-latest-decode')).toContainText('110');
+  await expect(page.getByTestId('demo-frame-row')).toHaveCount(8);
+  await expect(page.locator('[aria-label="Fault"]')).toHaveCount(1);
+});
+test('all five lab lessons fit on a phone and take keyboard input', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto(BASE + '/vehicle-lab.html');
+  for (const [index, correct] of [1, 1, 2, 0, 1].entries()) {
+    await page.locator('#protocols button').nth(index).press('Enter');
+    await page.locator('#answers button').nth(correct).press('Enter');
+    await expect(page.locator('#feedback')).toContainText('Correct');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  }
+  await expect(page.locator('#score')).toContainText('5 OF 5');
+});
+test('drive can pause and resume without resetting the sample', async ({ page }) => {
+  await page.goto(BASE + '/vehicle-lab.html');
+  await page.getByRole('button', { name: 'Run drive' }).click();
+  await expect
+    .poll(async () => Number(await page.locator('#speed').inputValue()))
+    .toBeGreaterThan(3);
+  await page.locator('#play').click();
+  const paused = Number(await page.locator('#speed').inputValue());
+  await expect(page.locator('#state')).toHaveText('PAUSED');
+  await page.getByRole('button', { name: 'Resume' }).click();
+  expect(Number(await page.locator('#speed').inputValue())).toBeGreaterThanOrEqual(paused);
+  await page.locator('#reset').click();
+  await expect(page.locator('#rpm')).toHaveValue('1500');
 });

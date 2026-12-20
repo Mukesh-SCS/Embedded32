@@ -35,7 +35,11 @@ export function PlaybackTimeline({ frames, selectedIndex, onSelect }: Props) {
             data-testid="demo-timeline-frame"
           >
             <span className={styles.timelineTime}>{frame.timestampMs}</span>
-            <span className={styles.timelineSa}>SA {frame.sourceAddress.toString(16)}</span>
+            <span className={styles.timelineSa}>
+              {frame.frameFormat === 'standard'
+                ? frame.rawId
+                : 'SA ' + frame.sourceAddress.toString(16)}
+            </span>
             <span className={styles.timelinePgn}>{frame.pgnHex}</span>
           </button>
         ))}

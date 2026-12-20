@@ -20,7 +20,7 @@ const supervisor = new Supervisor({
 supervisor.registerModule({
   id: 'hello',
   name: 'Hello Module',
-  version: '1.0.0',
+  version: '2.0.0',
   start: async () => console.log('started'),
   stop: async () => console.log('stopped'),
   getStatus: () => ({ state: 'running', uptime: 0, restarts: 0 }),
@@ -44,7 +44,7 @@ Easiest path for learners: `npx embedded32 demo` instead of wiring supervisor ma
 ## Runtime requirements
 
 - Node.js **18+**
-- Depends on `@embedded32/core`, `@embedded32/can`, `@embedded32/j1939`, `@embedded32/ethernet`, `@embedded32/bridge` at **1.0.0** for full stacks
+- Depends on `@embedded32/core`, `@embedded32/can`, `@embedded32/j1939`, `@embedded32/ethernet`, `@embedded32/bridge` at **2.0.0** for full stacks
 
 ## Hardware requirements
 
@@ -70,7 +70,7 @@ None for minimal supervisor example. Full fleet configs may enable SocketCAN mod
 
 ## Version compatibility
 
-`@embedded32/supervisor@1.0.0` matches CLI **1.0.0**.
+`@embedded32/supervisor@2.0.0` matches CLI **2.0.0**.
 
 ## License
 

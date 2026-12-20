@@ -1,3 +1,6 @@
+import { parseJ1939Id } from '../../../embedded32-j1939/src/id/J1939Id';
+import { readDiagnosticPayload as decodeDiagnosticPayload } from '../../../embedded32-j1939/src/dm/wire';
+import { decodeSPNValue, describeFMI } from '../../../embedded32-j1939/src/spn/SPNDecoder';
 import { processBamFrame, createBamState, type BamState } from './bam';
 import type { DecodedFrame, DecodedSignal, TraceFrame } from './types';
 
@@ -20,35 +23,38 @@ const ECU_NAMES: Record<number, string> = {
   0x00: 'Engine ECU',
   0x03: 'Transmission ECU',
   0x17: 'Dashboard ECU',
+  0xf9: 'Diagnostic Tool',
   0xfa: 'Diagnostic Tool',
   0xff: 'Global / Broadcast',
 };
 
-let bamState: BamState = createBamState();
-
-export function resetBamState(): void {
-  bamState = createBamState();
+type Context = { sessions: Map<number, BamState>; last: BamState };
+function context(): Context {
+  return { sessions: new Map(), last: createBamState() };
 }
-
-export function getBamState(): BamState {
-  return bamState;
+let shared = context();
+export function resetBamState() {
+  shared = context();
 }
-
+export function getBamState() {
+  return shared.last;
+}
+export function createDecoder() {
+  const local = context();
+  return (frame: TraceFrame) => decode(frame, local);
+}
 export function parseId(id: number): ParsedId {
-  const priority = (id >>> 26) & 0x7;
-  const dp = (id >>> 24) & 0x1;
-  const pf = (id >>> 16) & 0xff;
-  const ps = (id >>> 8) & 0xff;
-  const sa = id & 0xff;
-
-  let pgn = (dp << 16) | (pf << 8);
-  const isPdu1 = pf < 240;
-  if (!isPdu1) pgn |= ps;
-
-  const destinationAddress = isPdu1 ? ps : 255;
-  const isBroadcast = !isPdu1 || ps === 255;
-
-  return { priority, pgn, pf, ps, sa, dp, destinationAddress, isBroadcast };
+  const { priority, pgn, dp, pf, ps, sa } = parseJ1939Id(id);
+  return {
+    priority,
+    pgn,
+    dp,
+    pf,
+    ps,
+    sa,
+    destinationAddress: pf < 240 ? ps : 255,
+    isBroadcast: pf >= 240 || ps === 255,
+  };
 }
 
 function le(bytes: number[], start: number, length: number): number {
@@ -59,59 +65,40 @@ function le(bytes: number[], start: number, length: number): number {
   return value >>> 0;
 }
 
-function isNotAvailable(raw: number, length: number): boolean {
-  const max = length === 1 ? 0xff : 0xffff;
-  return raw === max;
-}
-
 function signal(label: string, value: string, unit?: string): DecodedSignal {
   return { label, value, unit };
 }
 
-const FMI_DESCRIPTIONS: Record<number, string> = {
-  0: 'Above normal (most severe)',
-  1: 'Below normal (most severe)',
-  2: 'Erratic or intermittent',
-  3: 'Voltage above normal',
-  4: 'Voltage below normal',
-  5: 'Current below normal',
-  6: 'Current above normal',
-  9: 'Abnormal update rate',
-  14: 'Special instructions',
-};
-
-const LAMP_BITS: Record<number, string> = {
-  0: 'Off',
-  1: 'On',
-  2: 'Slow flash',
-  3: 'Fast flash',
-};
-
-function decodeLampStatus(byte: number): string {
-  const mil = (byte >> 6) & 0x3;
-  const rsl = (byte >> 4) & 0x3;
-  const awl = (byte >> 2) & 0x3;
-  const pl = byte & 0x3;
-  return `MIL=${LAMP_BITS[mil] ?? mil}, RSL=${LAMP_BITS[rsl] ?? rsl}, AWL=${LAMP_BITS[awl] ?? awl}, PL=${LAMP_BITS[pl] ?? pl}`;
-}
-
-function decodeDtc(bytes: number[], offset: number): DecodedSignal[] {
-  if (offset + 4 > bytes.length) return [];
-  const lamp = bytes[offset] ?? 0;
-  const spn =
-    (bytes[offset + 2] ?? 0) |
-    ((bytes[offset + 3] ?? 0) << 8) |
-    (((bytes[offset + 4] ?? 0) & 0xe0) << 11);
-  const fmi = (bytes[offset + 4] ?? 0) & 0x1f;
-  const count = (bytes[offset + 5] ?? 0) & 0x7f;
+function reading(b: number[], label: string, spn: number, start: number, digits = 0) {
+  const field = decodeSPNValue(spn, b, start);
   return [
-    signal('Lamp Status', decodeLampStatus(lamp)),
-    signal('SPN', String(spn)),
-    signal('FMI', `${fmi} - ${FMI_DESCRIPTIONS[fmi] ?? 'see J1939-73'}`),
-    signal('Occurrence Count', String(count)),
+    field.isValid ? signal(label, field.value.toFixed(digits), field.units) : signal(label, 'N/A'),
   ];
 }
-
+function diagnostics(b: number[]) {
+  const message = decodeDiagnosticPayload(b);
+  if (!message) return [signal('Diagnostic payload', 'Incomplete')];
+  const { dtcs, lamps } = message;
+  const signals = [
+    signal(
+      'Lamp Status',
+      Object.entries(lamps)
+        .filter(([k, v]) => v === true && k !== 'reserved')
+        .map(([key]) => key)
+        .join(', ') || 'None on'
+    ),
+  ];
+  if (!dtcs.length) signals.push(signal('DTCs', 'None'));
+  dtcs.forEach((dtc, i) => {
+    const label = 'DTC ' + (i + 1) + ': ';
+    signals.push(
+      signal(label + 'SPN', dtc.cm ? 'Legacy CM=1' : String(dtc.spn)),
+      signal(label + 'FMI', dtc.fmi + ' - ' + describeFMI(dtc.fmi)),
+      signal(label + 'Occurrence Count', dtc.oc === 127 ? 'N/A' : String(dtc.oc))
+    );
+  });
+  return signals;
+}
 type Decoder = {
   name: string;
   decode: (bytes: number[], parsed: ParsedId) => DecodedSignal[];
@@ -122,72 +109,48 @@ type Decoder = {
 const PGN_DECODERS: Record<number, Decoder> = {
   0xf004: {
     name: 'EEC1 - Electronic Engine Controller 1',
-    decode: (b) => {
-      const raw = le(b, 3, 2);
-      if (isNotAvailable(raw, 2)) return [signal('Engine Speed', 'N/A')];
-      return [signal('Engine Speed', (raw * 0.125).toFixed(1), 'rpm')];
-    },
-    explain: (_, __, sigs) =>
-      `Engine ECU reports crankshaft speed at ${sigs.find((s) => s.label === 'Engine Speed')?.value ?? '?'} rpm.`,
+    decode: (b) => reading(b, 'Engine Speed', 190, 3, 1),
+    explain: () => 'SPN 190 uses bytes 4 and 5, low byte first. Multiply by 0.125 to get rpm.',
   },
   0xfeee: {
     name: 'ET1 - Engine Temperature 1',
-    decode: (b) => {
-      const raw = b[0] ?? 0xff;
-      if (isNotAvailable(raw, 1)) return [signal('Coolant Temperature', 'N/A')];
-      return [signal('Coolant Temperature', String(raw - 40), '°C')];
-    },
-    explain: (_, __, sigs) =>
-      `Coolant temperature is ${sigs.find((s) => s.label === 'Coolant Temperature')?.value ?? '?'} °C.`,
+    decode: (b) => reading(b, 'Coolant Temperature', 110, 0),
+    explain: () => 'SPN 110 uses byte 1. Subtract 40 for degrees Celsius.',
   },
   0xfef5: {
     name: 'AMB - Ambient Conditions',
-    decode: (b) => {
-      const raw = b[0] ?? 0xff;
-      if (isNotAvailable(raw, 1)) return [signal('Barometric Pressure', 'N/A')];
-      return [signal('Barometric Pressure', (raw * 0.5).toFixed(1), 'kPa')];
-    },
+    decode: (b) => reading(b, 'Barometric Pressure', 108, 0, 1),
   },
   0xf000: {
     name: 'ETC1 - Electronic Transmission Controller 1',
-    decode: (b) => {
-      const raw = le(b, 1, 2);
-      if (isNotAvailable(raw, 2)) return [signal('Output Shaft Speed', 'N/A')];
-      return [signal('Output Shaft Speed', (raw * 0.125).toFixed(1), 'rpm')];
-    },
+    decode: (b) => reading(b, 'Output Shaft Speed', 191, 1, 1),
+  },
+  0xf005: {
+    name: 'ETC2 - Electronic Transmission Controller 2',
+    decode: (b) => reading(b, 'Current Gear', 523, 3),
   },
   0xfef1: {
     name: 'CCVS1 - Cruise Control/Vehicle Speed',
-    decode: (b) => {
-      const raw = le(b, 1, 2);
-      if (isNotAvailable(raw, 2)) return [signal('Vehicle Speed', 'N/A')];
-      return [signal('Vehicle Speed', (raw / 256).toFixed(2), 'km/h')];
-    },
-    explain: (_, __, sigs) =>
-      `Vehicle speed reported as ${sigs.find((s) => s.label === 'Vehicle Speed')?.value ?? '?'} km/h.`,
+    decode: (b) => reading(b, 'Vehicle Speed', 84, 1, 2),
+  },
+  0xea00: {
+    name: 'Request',
+    decode: (b) => [
+      signal(
+        'Requested PGN',
+        b.length >= 3 ? '0x' + le(b, 0, 3).toString(16).toUpperCase() : 'Incomplete'
+      ),
+    ],
   },
   0xfeca: {
     name: 'DM1 - Active Diagnostic Trouble Codes',
-    isFault: true,
-    decode: (b) => {
-      const signals: DecodedSignal[] = [];
-      for (let i = 0; i < b.length; i += 4) {
-        const dtc = decodeDtc(b, i);
-        if (dtc.length === 0) break;
-        const idx = i / 4 + 1;
-        for (const s of dtc) {
-          signals.push(signal(`DTC ${idx}: ${s.label}`, s.value, s.unit));
-        }
-        if (b[i + 2] === 0 && b[i + 3] === 0 && b[i + 4] === 0) break;
-      }
-      if (signals.length === 0 && b.length >= 6) {
-        return decodeDtc(b, 0).map((s) => signal(s.label, s.value, s.unit));
-      }
-      return signals;
-    },
-    explain: () =>
-      'Active diagnostic trouble codes (DM1) indicate one or more faults the ECU has detected.',
+    decode: diagnostics,
+    explain: (_, __, signals) =>
+      signals.some((s) => s.label.includes('SPN'))
+        ? 'The ECU reports one or more active faults.'
+        : 'No complete active fault code in this frame.',
   },
+  0xfecb: { name: 'DM2 - Previously Active Diagnostic Trouble Codes', decode: diagnostics },
   0xee00: {
     name: 'Address Claimed (PGN 60928)',
     decode: (b) => {
@@ -195,7 +158,7 @@ const PGN_DECODERS: Record<number, Decoder> = {
       const identity = le(b, 0, 4);
       return [
         signal('NAME (8 bytes)', name),
-        signal('Identity Number', String(identity & 0xfffff)),
+        signal('Identity Number', String(identity & 0x1fffff)),
         signal('Manufacturer Code', String((identity >>> 21) & 0x7ff)),
       ];
     },
@@ -211,10 +174,7 @@ const PGN_DECODERS: Record<number, Decoder> = {
           signal('Control', 'BAM (32)'),
           signal('Total Bytes', String(b[1] | (b[2] << 8))),
           signal('Packet Count', String(b[3] ?? 0)),
-          signal(
-            'Transported PGN',
-            `0x${((b[5] ?? 0) | ((b[6] ?? 0) << 8)).toString(16).toUpperCase()}`
-          ),
+          signal('Transported PGN', `0x${le(b, 5, 3).toString(16).toUpperCase()}`),
         ];
       }
       return [signal('Control', String(ctrl))];
@@ -251,16 +211,57 @@ const PGN_NAMES: Record<number, string> = {
 };
 
 export function decodeFrame(frame: TraceFrame): DecodedFrame {
+  return decode(frame, shared);
+}
+function decode(frame: TraceFrame, context: Context): DecodedFrame {
   const id = parseInt(frame.id, 16) >>> 0;
+  if (
+    frame.extended === false ||
+    (frame.extended === undefined && frame.id.replace(/^0x/i, '').length <= 3 && id <= 0x7ff)
+  ) {
+    return {
+      timestampMs: frame.timestampMs,
+      rawId: frame.id,
+      frameFormat: 'standard',
+      rawDataHex: frame.data.map((b) => b.toString(16).padStart(2, '0')).join(' '),
+      name: 'Standard CAN',
+      signals: [],
+      isFault: false,
+      isKnown: false,
+      explanation: 'An 11-bit CAN frame has no J1939 PGN or source address.',
+      ecuName: 'Unspecified',
+      pgn: -1,
+      pgnHex: '',
+      sourceAddress: -1,
+      destinationAddress: -1,
+      priority: -1,
+      dataPage: -1,
+      pf: -1,
+      ps: -1,
+      isBroadcast: false,
+    };
+  }
   const parsed = parseId(id);
   const decoder = PGN_DECODERS[parsed.pgn];
   const name =
     decoder?.name ?? PGN_NAMES[parsed.pgn] ?? `PGN 0x${parsed.pgn.toString(16).toUpperCase()}`;
   const signals = decoder ? decoder.decode(frame.data, parsed) : [];
 
-  if (parsed.pgn === 0xec00 || parsed.pgn === 0xeb00) {
-    bamState = processBamFrame(bamState, parsed.pgn, frame.data);
+  if (
+    parsed.ps === 255 &&
+    ((parsed.pgn === 0xec00 && frame.data[0] === 32) || parsed.pgn === 0xeb00)
+  ) {
+    const bamState = processBamFrame(
+      context.sessions.get(parsed.sa) ?? createBamState(),
+      parsed.pgn,
+      frame.data
+    );
+    context.last = bamState;
+    if (bamState.status === 'announced') context.sessions.set(parsed.sa, bamState);
+    else context.sessions.delete(parsed.sa);
     if (bamState.status === 'complete') {
+      if ([0xfeca, 0xfecb].includes(bamState.transportedPgn))
+        signals.push(...diagnostics(bamState.assembledPayload));
       signals.push(signal('BAM Status', 'Complete'));
       signals.push(signal('Assembled Bytes', String(bamState.assembledPayload.length)));
     } else if (bamState.status === 'announced') {
@@ -289,12 +290,15 @@ export function decodeFrame(frame: TraceFrame): DecodedFrame {
     sourceAddress: parsed.sa,
     destinationAddress: parsed.destinationAddress,
     isBroadcast: parsed.isBroadcast,
-    frameFormat: frame.extended === false ? 'standard' : 'extended',
+    frameFormat: 'extended',
     rawDataHex: frame.data.map((b) => b.toString(16).padStart(2, '0')).join(' '),
     ecuName,
     name,
     signals,
-    isFault: decoder?.isFault ?? false,
+    isFault:
+      (parsed.pgn === 0xfeca ||
+        (parsed.pgn === 0xeb00 && context.last.transportedPgn === 0xfeca)) &&
+      signals.some((s) => s.label.includes('SPN')),
     isKnown: Boolean(decoder),
     explanation,
   };

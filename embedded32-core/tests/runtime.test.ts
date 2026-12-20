@@ -49,7 +49,7 @@ describe('Runtime', () => {
     if (runtime) {
       try {
         await runtime.stop();
-      } catch (e) {
+      } catch {
         // Ignore errors during cleanup
       }
     }

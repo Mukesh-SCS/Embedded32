@@ -31,12 +31,12 @@ export type PGNCallback = (message: J1939Message) => void;
  * - Sending PGN messages (single-frame and multi-packet via TP)
  * - Receiving PGN messages via callback
  * - Requesting PGNs from other devices
- * - Transport Protocol (BAM, RTS/CTS) automatically
+ * - Broadcast transport (BAM). The built-in port does not implement addressed RTS/CTS.
  */
 export interface IJ1939Port {
   /**
    * Send a PGN message
-   * Automatically uses Transport Protocol for messages > 8 bytes
+   * Broadcast payloads over 8 bytes use BAM. Addressed long payloads are rejected.
    *
    * @param pgn - Parameter Group Number
    * @param data - Payload data (1-1785 bytes)
@@ -125,6 +125,9 @@ export const PGN = {
   EEC1: 0xf004, // 61444 - Electronic Engine Controller 1
   EEC2: 0xf003, // 61443 - Electronic Engine Controller 2
   ETC1: 0xf000, // 61440 - Electronic Transmission Controller 1
+
+  ETC2: 0xf005, // Current and selected gear
+  CCVS1: 0xfef1, // Wheel-based vehicle speed
 
   // Temperature
   ET1: 0xfeee, // 65262 - Engine Temperature 1

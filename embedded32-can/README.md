@@ -71,7 +71,7 @@ J1939 parsing lives in `@embedded32/j1939`, not this package.
 
 ## Version compatibility
 
-Align all `@embedded32/*` dependencies to **1.0.0** when installing from npm. Monorepo clones use workspace linking automatically.
+Align all `@embedded32/*` dependencies to **2.0.0** when installing from npm. Monorepo clones use workspace linking automatically.
 
 ## License
 

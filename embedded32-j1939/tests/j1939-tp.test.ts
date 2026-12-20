@@ -40,7 +40,7 @@ describe('J1939 Transport Protocol', () => {
 
     it('should add packets to BAM session', () => {
       const pgn = 0xfef1;
-      const session = tp.startBAM(pgn, 14, 2);
+      tp.startBAM(pgn, 14, 2);
 
       // Add packet 1
       const packet1 = [1, 2, 3, 4, 5, 6, 7];
@@ -101,7 +101,7 @@ describe('J1939 Transport Protocol', () => {
     it('should process CTS response', () => {
       const pgn = 0xfef2;
       const dest = 0x03;
-      const session = tp.startRTS(pgn, 100, 15, dest);
+      tp.startRTS(pgn, 100, 15, dest);
 
       const ctsMessage = {
         nextPacketNumber: 1,
@@ -137,7 +137,7 @@ describe('J1939 Transport Protocol', () => {
 
   describe('Message Parsing', () => {
     it('should parse BAM message', () => {
-      const data = [50, 0, 8, 0, 0xf1, 0xfe, 0x00, 0xff];
+      const data = [32, 50, 0, 8, 255, 0xf1, 0xfe, 0];
       const bam = parseBAM(data);
 
       expect(bam.messageLength).toBe(50);
@@ -146,7 +146,7 @@ describe('J1939 Transport Protocol', () => {
     });
 
     it('should parse CTS message', () => {
-      const data = [5, 0x0f, 0x00, 0x00, 0xf2, 0xfe, 0x00, 0xff];
+      const data = [17, 15, 5, 255, 255, 0xf2, 0xfe, 0];
       const cts = parseCTS(data);
 
       expect(cts.nextPacketNumber).toBe(5);
@@ -155,7 +155,7 @@ describe('J1939 Transport Protocol', () => {
     });
 
     it('should parse RTS message', () => {
-      const data = [100, 0, 15, 0, 0xf3, 0xfe, 0x00, 0xff];
+      const data = [16, 100, 0, 15, 15, 0xf3, 0xfe, 0];
       const rts = parseRTS(data, 0x03);
 
       expect(rts.messageLength).toBe(100);
@@ -165,7 +165,7 @@ describe('J1939 Transport Protocol', () => {
     });
 
     it('should parse End Of Message', () => {
-      const data = [100, 0, 15, 0, 0xf4, 0xfe, 0x00, 0xff];
+      const data = [19, 100, 0, 15, 255, 0xf4, 0xfe, 0];
       const eom = parseEndOfMessage(data, 0x03);
 
       expect(eom.totalMessageLength).toBe(100);

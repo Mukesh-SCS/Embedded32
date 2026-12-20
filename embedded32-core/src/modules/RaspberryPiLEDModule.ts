@@ -47,9 +47,9 @@ export class RaspberryPiLEDModule extends BaseModule {
     this.log('Raspberry Pi LED module started');
 
     // Topics are namespaced to avoid collisions
-    this.bus.subscribe('gpio.led.on', () => this.turnOn());
-    this.bus.subscribe('gpio.led.off', () => this.turnOff());
-    this.bus.subscribe('gpio.led.blink', (msg: any) => this.blink(msg.payload?.interval || 500));
+    this.bus.subscribe('gpio.led.on', this.onOnCommand);
+    this.bus.subscribe('gpio.led.off', this.onOffCommand);
+    this.bus.subscribe('gpio.led.blink', this.onBlinkCommand);
   }
 
   private setHardware(on: boolean) {
@@ -88,7 +88,13 @@ export class RaspberryPiLEDModule extends BaseModule {
     }
   }
 
+  private readonly onOnCommand = () => this.turnOn();
+  private readonly onOffCommand = () => this.turnOff();
+  private readonly onBlinkCommand = (msg: any) => this.blink(msg.payload?.interval || 500);
   onStop() {
+    this.bus.unsubscribe('gpio.led.blink', this.onBlinkCommand);
+    this.bus.unsubscribe('gpio.led.off', this.onOffCommand);
+    this.bus.unsubscribe('gpio.led.on', this.onOnCommand);
     this.log('Raspberry Pi LED module stopped');
 
     this.clearBlink();

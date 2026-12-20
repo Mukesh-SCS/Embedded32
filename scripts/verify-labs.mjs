@@ -62,10 +62,10 @@ function log(msg, color = '') {
 
 function runTsx(scriptRel) {
   const scriptPath = path.join(ROOT, scriptRel);
-  const result = spawnSync('npx', ['tsx', scriptPath], {
+  const result = spawnSync(process.execPath, ['--import', 'tsx', scriptPath], {
     cwd: ROOT,
     encoding: 'utf8',
-    shell: process.platform === 'win32',
+    shell: false,
     timeout: 120_000,
   });
   return {
