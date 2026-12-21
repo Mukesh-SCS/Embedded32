@@ -68,7 +68,7 @@
     "lerna": "^9.0.7",
     "prettier": "^3.0.0",
     "serve": "^14.2.4",
-    "serve-handler": "6.1.7",
+    "serve-handler": "6.1.8",
     "tsx": "4.23.16",
     "typedoc": "^0.28.19",
     "typescript": "~5.8.3",
